@@ -1,0 +1,3098 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>实验验证：处理海量数据，归纳实验结论</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            -webkit-box-sizing: border-box;
+            -moz-box-sizing: border-box;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', 'Arial Rounded MT Bold', 'Microsoft YaHei', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+        
+        /* 页面加载遮罩 */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            transition: opacity 0.3s ease-out;
+            will-change: opacity;
+        }
+        
+        .loading-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        /* 防止页面加载时元素闪烁 */
+        .page-content {
+            opacity: 0;
+            transition: opacity 0.3s ease-out;
+        }
+        
+        .page-content.visible {
+            opacity: 1;
+        }
+        
+        .loading-content {
+            text-align: center;
+            color: white;
+        }
+        
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 25px;
+            padding: 20px;
+            background-color: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            color: #666;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .container {
+            max-width: 1480px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(3, 420px);
+            gap: 20px;
+            justify-content: center;
+        }
+
+        .panel {
+            background-color: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
+            border-top: 4px solid #667eea;
+            width: 420px;
+            flex-shrink: 0;
+        }
+
+        .panel-title {
+            font-size: 1.3rem;
+            color: #4a5568;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px dashed #e2e8f0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .panel-title i {
+            color: #667eea;
+        }
+
+        .summary-card {
+            background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 12px;
+            border-left: 4px solid #4caf50;
+        }
+
+        .summary-card.yellow {
+            background: linear-gradient(135deg, #fff8e1 0%, #ffecb3 100%);
+            border-left-color: #ffc107;
+        }
+
+        .summary-card.blue {
+            background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
+            border-left-color: #2196f3;
+        }
+
+        .summary-card.purple {
+            background: linear-gradient(135deg, #f3e5f5 0%, #e1bee7 100%);
+            border-left-color: #9c27b0;
+        }
+
+        .summary-card h4 {
+            color: #2e7d32;
+            margin-bottom: 5px;
+            font-size: 1rem;
+        }
+
+        .summary-card.yellow h4 { color: #f57c00; }
+        .summary-card.blue h4 { color: #1565c0; }
+        .summary-card.purple h4 { color: #6a1b9a; }
+
+        .summary-card p {
+            color: #555;
+            font-size: 0.9rem;
+            line-height: 1.4;
+        }
+
+        .button {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 14px 30px;
+            font-size: 1.1rem;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+            font-weight: bold;
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        .button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
+        }
+
+        .button:active {
+            transform: translateY(-1px);
+        }
+
+        .button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .complete-btn {
+            background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
+            margin-top: 10px;
+        }
+        
+        .complete-btn:hover {
+            box-shadow: 0 6px 20px rgba(39, 174, 96, 0.5);
+        }
+
+        .output-area {
+            background-color: #2d2d2d;
+            color: #f8f8f2;
+            border-radius: 12px;
+            padding: 18px;
+            min-height: 200px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+            overflow-y: auto;
+            margin-top: 15px;
+            border: 2px solid #444;
+        }
+
+        .output-success {
+            color: #51cf66;
+        }
+
+        .output-warning {
+            color: #ffd43b;
+        }
+
+        .output-info {
+            color: #4dabf7;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-top: 15px;
+        }
+
+        .stat-box {
+            background-color: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            border: 1px solid #e9ecef;
+        }
+
+        .stat-box .stat-value {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stat-box .stat-label {
+            font-size: 0.85rem;
+            color: #666;
+            margin-top: 4px;
+        }
+
+        .heatmap-container {
+            overflow-x: auto;
+            margin-top: 15px;
+        }
+
+        .heatmap-table {
+            width: 100%;
+            max-width: 100%;
+            border-collapse: collapse;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .heatmap-table th,
+        .heatmap-table td {
+            width: 28px;
+            height: 28px;
+            text-align: center;
+            vertical-align: middle;
+            font-weight: bold;
+            font-size: 0.75rem;
+            border: 1px solid #dee2e6;
+            padding: 2px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .heatmap-table th {
+            background-color: #e9ecef;
+            color: #495057;
+        }
+
+        .heatmap-table .row-label {
+            background-color: #e9ecef;
+            color: #495057;
+        }
+
+        .heatmap-table td:not(.row-label) {
+            color: white;
+        }
+
+        .legend {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.8rem;
+            color: #666;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+        }
+
+        .max-pair-card {
+            background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 15px;
+            border: 2px solid #ff9a8b;
+            text-align: center;
+        }
+
+        .max-pair-card h3 {
+            color: #c0392b;
+            margin-bottom: 12px;
+            font-size: 1.3rem;
+        }
+
+        .max-pair-card .product-names {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #e74c3c;
+            margin-bottom: 10px;
+        }
+
+        .max-pair-card .count {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #9b59b6;
+        }
+
+        .product-list {
+            margin-top: 15px;
+            background-color: #f8f9fa;
+            border-radius: 10px;
+            padding: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .product-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px;
+            border-bottom: 1px solid #e9ecef;
+            font-size: 0.9rem;
+        }
+
+        .product-item:last-child {
+            border-bottom: none;
+        }
+
+        .product-name {
+            font-weight: bold;
+            color: #4a5568;
+        }
+
+        .product-id {
+            color: #667eea;
+        }
+
+        .chart-container {
+            margin-top: 15px;
+            height: 250px;
+        }
+
+        /* 模拟购物区域样式 */
+        .shopping-section {
+            background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 15px;
+            border: 2px solid #2196f3;
+        }
+
+        .shopping-cart {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 15px;
+            min-height: 100px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+
+        .cart-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 12px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            transition: all 0.2s;
+        }
+
+        .cart-item:hover {
+            background: #e9ecef;
+        }
+
+        .cart-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .cart-item-name {
+            font-weight: bold;
+            color: #333;
+        }
+
+        .cart-item-remove {
+            background: #ff4444;
+            color: white;
+            border: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .cart-item-remove:hover {
+            background: #cc0000;
+            transform: scale(1.1);
+        }
+
+        .product-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin-top: 15px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .product-card {
+            background: white;
+            border-radius: 8px;
+            padding: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+            font-size: 0.8rem;
+        }
+
+        .product-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            border-color: #667eea;
+        }
+
+        .product-card.selected {
+            border-color: #4caf50;
+            background: #e8f5e9;
+        }
+
+        .product-card i {
+            font-size: 1.8rem;
+            margin-bottom: 8px;
+            color: #667eea;
+        }
+
+        .product-card-name {
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .product-card-id {
+            font-size: 0.7rem;
+            color: #999;
+        }
+
+        .shopping-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .shopping-btn {
+            flex: 1;
+            min-width: 140px;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-add-all {
+            background: linear-gradient(135deg, #4caf50 0%, #2ecc71 100%);
+            color: white;
+        }
+
+        .btn-add-all:hover {
+            box-shadow: 0 4px 15px rgba(76, 175, 80, 0.4);
+        }
+
+        .btn-clear-cart {
+            background: linear-gradient(135deg, #ff9800 0%, #f57c00 100%);
+            color: white;
+        }
+
+        .btn-clear-cart:hover {
+            box-shadow: 0 4px 15px rgba(255, 152, 0, 0.4);
+        }
+
+        .btn-checkout {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-checkout:hover {
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .cart-summary {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 15px;
+            background: #2196f3;
+            color: white;
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+
+        .verification-result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            display: none;
+        }
+
+        .verification-result.success {
+            background: #e8f5e9;
+            border: 2px solid #4caf50;
+            display: block;
+        }
+
+        .verification-result.warning {
+            background: #fff8e1;
+            border: 2px solid #ffc107;
+            display: block;
+        }
+
+        .verification-title {
+            font-weight: bold;
+            font-size: 1.1rem;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .verification-result.success .verification-title {
+            color: #2e7d32;
+        }
+
+        .verification-result.warning .verification-title {
+            color: #f57c00;
+        }
+
+        .verification-details {
+            font-size: 0.9rem;
+            color: #666;
+            line-height: 1.6;
+        }
+
+        .verification-compare {
+            margin-top: 15px;
+            padding: 12px;
+            background: white;
+            border-radius: 8px;
+        }
+
+        .compare-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px dashed #ddd;
+        }
+
+        .compare-row:last-child {
+            border-bottom: none;
+        }
+
+        .compare-label {
+            color: #666;
+        }
+
+        .compare-value {
+            font-weight: bold;
+            color: #333;
+        }
+
+        /* 多人协作区域样式 */
+        .collab-section {
+            background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 15px;
+            border: 2px solid #4caf50;
+        }
+
+        .collab-title {
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #2e7d32;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .online-users {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: white;
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .user-avatar:hover {
+            transform: scale(1.1);
+        }
+
+        .user-avatar.online::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            width: 12px;
+            height: 12px;
+            background: #4caf50;
+            border-radius: 50%;
+            border: 2px solid white;
+        }
+
+        .classmates-cart {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .classmate-item {
+            background: white;
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-left: 4px solid #4caf50;
+            transition: all 0.3s;
+        }
+
+        .classmate-item:hover {
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .classmate-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .classmate-name {
+            font-weight: bold;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .classmate-time {
+            font-size: 0.8rem;
+            color: #999;
+        }
+
+        .classmate-products {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .product-tag {
+            background: #e3f2fd;
+            padding: 4px 10px;
+            border-radius: 15px;
+            font-size: 0.8rem;
+            color: #1565c0;
+            border: 1px solid #90caf9;
+        }
+
+        .product-tag.high-association {
+            background: #ffe0b2;
+            border-color: #ffb74d;
+            color: #e65100;
+        }
+
+        .total-stats {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 15px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            text-align: center;
+        }
+
+        .stat-item {
+            padding: 10px;
+        }
+
+        .stat-num {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stat-text {
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 4px;
+        }
+
+        .real-time-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.8rem;
+            color: #4caf50;
+            margin-left: 10px;
+        }
+
+        .pulse {
+            width: 8px;
+            height: 8px;
+            background: #4caf50;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-10px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .classmate-item.updating {
+            animation: bounce 0.5s ease-in-out;
+            background: linear-gradient(135deg, #fff3e0 0%, #ffe0b2 100%);
+        }
+
+        .notification-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: #e74c3c;
+            color: white;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            animation: pulse 1s infinite;
+        }
+
+        .shopping-action {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 15px;
+            font-size: 0.75rem;
+            margin-left: 10px;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        .shopping-action.adding {
+            background: #e8f5e9;
+            color: #2e7d32;
+            border: 1px solid #81c784;
+        }
+
+        .shopping-action.checkout {
+            background: #e3f2fd;
+            color: #1565c0;
+            border: 1px solid #90caf9;
+        }
+
+        .live-indicator {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 15px;
+            padding: 10px 15px;
+            background: rgba(76, 175, 80, 0.1);
+            border-radius: 8px;
+            border-left: 3px solid #4caf50;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        .live-indicator i {
+            color: #4caf50;
+            animation: pulse 1s infinite;
+        }
+
+        .live-indicator span {
+            font-size: 0.9rem;
+            color: #2e7d32;
+        }
+
+        /* 热力图区域样式 */
+        .heatmap-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 15px;
+            border: 2px solid #5a4fcf;
+        }
+
+        .heatmap-title {
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: white;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* 二维矩阵热力图样式 */
+        .association-heatmap {
+            display: flex;
+            flex-direction: column;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            overflow: hidden;
+            font-size: 0.6rem;
+        }
+
+        .heatmap-row {
+            display: flex;
+        }
+
+        .heatmap-corner {
+            width: 20px;
+            height: 20px;
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        .heatmap-label {
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.2);
+            color: white;
+            font-size: 0.7rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .heatmap-cell {
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .heatmap-level-0 {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .heatmap-level-1 {
+            background: #90EE90;
+            color: #333;
+        }
+
+        .heatmap-level-2 {
+            background: #32CD32;
+            color: white;
+        }
+
+        .heatmap-level-3 {
+            background: #FFA500;
+            color: white;
+        }
+
+        .heatmap-level-4 {
+            background: #FF4500;
+            color: white;
+        }
+
+        .heatmap-empty {
+            background: transparent;
+        }
+
+        .heatmap-cell .product-icon {
+            font-size: 1.5rem;
+            margin-bottom: 4px;
+        }
+
+        .heatmap-cell .product-name {
+            font-size: 0.7rem;
+            color: white;
+            text-align: center;
+            word-break: break-word;
+            max-width: 100%;
+        }
+
+        .heatmap-cell .product-count {
+            position: absolute;
+            top: 2px;
+            right: 4px;
+            background: rgba(0, 0, 0, 0.5);
+            color: white;
+            font-size: 0.6rem;
+            padding: 2px 5px;
+            border-radius: 10px;
+        }
+
+        /* 热力图颜色等级 */
+        .heatmap-level-0 { background: rgba(232, 245, 233, 0.3); }
+        .heatmap-level-1 { background: rgba(129, 199, 132, 0.5); }
+        .heatmap-level-2 { background: rgba(76, 175, 80, 0.7); }
+        .heatmap-level-3 { background: rgba(46, 125, 50, 0.9); }
+        .heatmap-level-4 { background: #1b5e20; }
+
+        /* 热力图图例 */
+        .heatmap-legend {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            color: white;
+            font-size: 0.8rem;
+        }
+
+        .legend-item span {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+        }
+
+        /* 迷你热力图 */
+        .heatmap-mini {
+            width: 50px;
+            height: 50px;
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 2px;
+        }
+
+        .heatmap-mini-cell {
+            border-radius: 2px;
+            animation: pulse 2s infinite;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8rem;
+                flex-direction: column;
+                gap: 8px;
+            }
+
+            .container {
+                grid-template-columns: 1fr;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .heatmap-cell {
+                width: 35px;
+                height: 35px;
+                font-size: 0.65rem;
+            }
+
+            .heatmap-header-item, .heatmap-row-label {
+                width: 35px;
+                font-size: 0.7rem;
+            }
+
+            .heatmap-header {
+                padding-left: 35px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 页面加载遮罩 -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-content">
+            <div class="loading-spinner"></div>
+            <p style="font-size: 1.2rem; margin: 0;">正在加载实验验证环节...</p>
+        </div>
+    </div>
+    
+    <!-- 页面内容容器 -->
+    <div class="page-content" id="pageContent">
+        <div class="header">
+            <h1>
+                <i class="fas fa-chart-line"></i>
+                实验验证：处理海量数据，归纳实验结论
+                <i class="fas fa-database"></i>
+            </h1>
+            <p>基于之前学习的算法，使用pandas处理上万条真实超市数据，找出关联次数最多的商品对，并生成热力图可视化分析结果！</p>
+        </div>
+
+        <div class="container">
+        <div class="panel">
+            <div class="panel-title">
+                <i class="fas fa-book-open"></i>
+                知识回顾
+            </div>
+            
+            <div class="summary-card">
+                <h4><i class="fas fa-file-excel"></i> 数据预处理</h4>
+                <p>从购物小票中提取商品信息，建立交易字典，将原始数据转换为可分析的结构化数据。</p>
+            </div>
+            
+            <div class="summary-card yellow">
+                <h4><i class="fas fa-shopping-cart"></i> 情景导入</h4>
+                <p>理解商品编码规则，学习如何将商品名称映射为数字ID，为后续算法分析做准备。</p>
+            </div>
+            
+            <div class="summary-card blue">
+                <h4><i class="fas fa-bar-chart"></i> 统计关联次数</h4>
+                <p>使用双层循环遍历每笔交易，统计任意两件商品同时出现的次数，核心公式：<code style="background-color:rgba(255,255,255,0.5);padding:2px 4px;border-radius:3px;">(min-1)*m+max</code></p>
+            </div>
+            
+            <div class="summary-card purple">
+                <h4><i class="fas fa-trophy"></i> 寻找最大关联</h4>
+                <p>遍历关联次数数组，找出最大值及其对应的商品对，理解商品关联分析的实际应用价值。</p>
+            </div>
+
+            <!-- 验证方式选择区域 -->
+            <div style="margin-top: 20px; padding: 15px; background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%); border-radius: 12px;">
+                <div style="display: flex; justify-content: center; align-items: center; gap: 10px; margin-bottom: 15px;">
+                    <h4 style="margin:0; color: #4a5568; font-size:1.1rem;">🔬 选择验证方式</h4>
+                    <button onclick="showDesignIntent()" style="background: #2196f3; color: white; border: none; padding: 6px 12px; border-radius: 5px; font-size: 0.8rem; font-weight: bold; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.2);">
+                        <i class="fas fa-lightbulb"></i> 设计意图
+                    </button>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                    <!-- 验证方式一：自动生成数据 -->
+                    <button id="btnAutoGenerate" class="button" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                        <div style="font-size:1.5rem;margin-bottom:5px;">🤖</div>
+                        <div style="font-size:0.9rem;">自动生成数据验证</div>
+                        <div style="font-size:0.7rem;opacity:0.8;">生成10000条模拟数据</div>
+                    </button>
+                    
+                    <!-- 验证方式二：学生购物验证 -->
+                    <button id="btnStudentShopping" class="button" style="background: linear-gradient(135deg, #2196f3 0%, #1976d2 100%);">
+                        <div style="font-size:1.5rem;margin-bottom:5px;">🛒</div>
+                        <div style="font-size:0.9rem;">学生购物验证</div>
+                        <div style="font-size:0.7rem;opacity:0.8;">自主选购商品验证</div>
+                    </button>
+                </div>
+                
+                <p style="margin:10px 0 0 0; font-size:0.8rem; color:#666; text-align:center;">
+                    完成任意一种验证即可解锁后续任务
+                </p>
+                
+                <!-- 完成任务操作区域 -->
+                <div id="completeTaskArea" style="display:none; margin-top: 15px; padding: 15px; background-color: #e8f5e9; border-radius: 10px; border: 2px solid #4caf50; text-align: center;">
+                    <h4 style="margin:0 0 12px 0; color: #2e7d32;"><i class="fas fa-trophy"></i> 恭喜完成实验验证！</h4>
+                    <p style="margin:0 0 15px 0; font-size:0.9rem; color: #388e3c;">您已完成验证，选择下一步操作：</p>
+                    <div style="display: flex; gap: 15px; justify-content: center; flex-wrap: wrap;">
+                        <button onclick="startExtendedTask()" style="background: #2196f3; color: white; border: none; padding: 12px 25px; border-radius: 5px; font-size: 1rem; font-weight: bold; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.2);">
+                            <i class="fas fa-puzzle-piece"></i> 完成拓展任务
+                        </button>
+                        <button onclick="restartLearning()" style="background: #ff9800; color: white; border: none; padding: 12px 25px; border-radius: 5px; font-size: 1rem; font-weight: bold; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.2);">
+                            <i class="fas fa-redo"></i> 再学一遍
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-title">
+                <i class="fas fa-database"></i>
+                数据统计
+            </div>
+            
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-value" id="totalRows">?</div>
+                    <div class="stat-label">总记录数</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="totalTransactions">?</div>
+                    <div class="stat-label">交易笔数</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="totalProducts">?</div>
+                    <div class="stat-label">商品种类</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="avgItems">?</div>
+                    <div class="stat-label">平均每单商品数</div>
+                </div>
+            </div>
+
+            <div class="output-area" id="dataOutput">
+                点击"开始大数据分析"按钮开始处理数据...
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-title">
+                <i class="fas fa-map"></i>
+                商品关联热力图
+            </div>
+            
+            <div class="heatmap-container" id="heatmapContainer">
+                <p style="text-align:center;color:#999;">等待数据加载...</p>
+            </div>
+            
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color:#f0f0f0;"></div>
+                    <span>无关联</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color:#ffe4cc;"></div>
+                    <span>低关联</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color:#ffb366;"></div>
+                    <span>中关联</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color:#ff6600;"></div>
+                    <span>高关联</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color:#cc0000;"></div>
+                    <span>最高关联</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-title">
+                <i class="fas fa-trophy"></i>
+                分析结果
+            </div>
+            
+            <div class="max-pair-card" id="maxPairCard" style="display:none;">
+                <h3><i class="fas fa-star"></i> 最高关联商品对</h3>
+                <div class="product-names" id="maxProductNames"></div>
+                <div>关联次数：<span class="count" id="maxCount">0</span> 次</div>
+            </div>
+
+            <div class="product-list" id="productList">
+                <p style="text-align:center;color:#999;">等待数据加载...</p>
+            </div>
+
+            <div class="chart-container">
+                <canvas id="topPairsChart"></canvas>
+            </div>
+        </div>
+        
+        <!-- 模拟购物验证面板 -->
+        <div class="panel" id="shoppingPanel" style="display: none;">
+            <div class="panel-title">
+                <i class="fas fa-shopping-cart"></i>
+                模拟购物验证
+            </div>
+            
+            <div style="height: 500px; overflow-y: auto; padding-right: 10px;">
+                <div class="shopping-section">
+                    <h4 style="margin:0 0 12px 0; color:#1565c0; display:flex; align-items:center; gap:6px; font-size:0.95rem;">
+                        <i class="fas fa-store"></i> 选择商品加入购物篮
+                    </h4>
+                    
+                    <div class="product-grid" id="shoppingProductGrid">
+                        <p style="text-align:center;color:#999;">请先运行大数据分析...</p>
+                    </div>
+                    
+                    <div class="shopping-cart" id="shoppingCart">
+                        <div style="text-align:center;color:#999;">购物篮为空，点击商品添加</div>
+                    </div>
+                    
+                    <div class="shopping-actions">
+                        <button class="shopping-btn btn-add-all" id="btnAddAll" disabled>
+                            <i class="fas fa-plus"></i> 全选添加
+                        </button>
+                        <button class="shopping-btn btn-clear-cart" id="btnClearCart" disabled>
+                            <i class="fas fa-trash"></i> 清空购物篮
+                        </button>
+                        <button class="shopping-btn btn-checkout" id="btnCheckout" disabled>
+                            <i class="fas fa-credit-card"></i> 结算验证
+                        </button>
+                    </div>
+                    
+                    <div class="verification-result" id="verificationResult">
+                        <div class="verification-title"></div>
+                        <div class="verification-details"></div>
+                        <div class="verification-compare" id="verificationCompare"></div>
+                    </div>
+                </div>
+                
+                <div style="margin-top: 15px;">
+                    <h4 style="margin:0 0 12px 0; color:#666; display:flex; align-items:center; gap:6px; font-size:0.95rem;">
+                        <i class="fas fa-history"></i> 我的购物记录
+                    </h4>
+                    <div id="shoppingHistory" style="background:#f8f9fa; border-radius:8px; padding:12px; min-height:60px;">
+                        <p style="text-align:center;color:#999;">暂无购物记录</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 购物实时查看面板 -->
+        <div class="panel" id="classPanel" style="display: none;">
+            <div class="panel-title">
+                <i class="fas fa-users"></i>
+                购物实时查看
+            </div>
+            
+            <div style="height: 500px; overflow-y: auto; padding-right: 10px;">
+                <div class="live-indicator" id="liveIndicator" style="display:none; margin-bottom: 10px;">
+                    <i class="fas fa-shopping-cart"></i>
+                    <span id="liveMessage"></span>
+                </div>
+                
+                <div class="online-users" id="onlineUsers">
+                    <p style="text-align:center;color:#999;">等待连接...</p>
+                </div>
+                
+                <div class="classmates-cart" id="classmatesCart">
+                    <p style="text-align:center;color:#999;">暂无同学购物记录</p>
+                </div>
+                
+                <div style="margin-top: 12px;">
+                    <h5 style="margin:0 0 8px 0; color:#666; font-size:0.85rem; display:flex; align-items:center; gap:5px;">
+                        <i class="fas fa-history"></i> 实时动态
+                    </h5>
+                    <div id="liveLog" style="background:#f8f9fa; border-radius:6px; padding:8px; font-size:0.75rem; max-height:50px; overflow-y:auto;">
+                        <p style="color:#999;">等待事件...</p>
+                    </div>
+                </div>
+                
+                <div style="margin-top: 12px;">
+                    <h5 style="margin:0 0 8px 0; color:#666; font-size:0.85rem; display:flex; align-items:center; gap:5px;">
+                        <i class="fas fa-chart-square"></i> 商品关联热力图
+                    </h5>
+                    <div id="shoppingHeatmap" style="background:#f8f9fa; border-radius:6px; padding:8px; min-height:150px;">
+                        <p style="text-align:center;color:#999;">等待数据加载...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+            
+    </div>
+    
+    <!-- 页面内容容器结束 -->
+    </div>
+
+    <script>
+        // 显示设计意图弹窗
+        function showDesignIntent() {
+            // 创建遮罩层
+            const overlay = document.createElement('div');
+            overlay.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.5);
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                z-index: 1000;
+            `;
+            
+            // 创建弹窗
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                background: white;
+                border-radius: 12px;
+                padding: 35px;
+                max-width: 750px;
+                width: 90%;
+                max-height: 80vh;
+                overflow-y: auto;
+                box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+                position: relative;
+            `;
+            
+            // 创建标题
+            const title = document.createElement('h3');
+            title.innerHTML = '<i class="fas fa-lightbulb" style="color: #ffc107;"></i> 设计意图';
+            title.style.cssText = `
+                margin: 0 0 25px 0;
+                color: #1976d2;
+                font-size: 1.7rem;
+                display: flex;
+                align-items: center;
+                gap: 12px;
+            `;
+            
+            // 创建内容
+            const content = document.createElement('p');
+            content.textContent = '从少量数据到上万条数据的跨越，让学生直观感受算法在处理大规模数据时的巨大优势，强化计算思维。利用"关联规则热力图"将枯燥的运行结果转化为视觉情报，引导学生从"看代码"转向"看趋势"，培养其基于数据证据进行科学决策的能力。';
+            content.style.cssText = `
+                margin: 0 0 25px 0;
+                line-height: 2;
+                font-size: 1.25rem;
+                color: #333;
+                text-align: justify;
+                white-space: pre-wrap;
+            `;
+            
+            // 创建关闭按钮
+            const closeBtn = document.createElement('button');
+            closeBtn.textContent = '关闭';
+            closeBtn.style.cssText = `
+                background: #1976d2;
+                color: white;
+                border: none;
+                padding: 12px 30px;
+                border-radius: 5px;
+                font-size: 1.15rem;
+                cursor: pointer;
+                float: right;
+            `;
+            closeBtn.onclick = function() {
+                document.body.removeChild(overlay);
+            };
+            
+            // 组装弹窗
+            modal.appendChild(title);
+            modal.appendChild(content);
+            modal.appendChild(closeBtn);
+            overlay.appendChild(modal);
+            
+            // 添加到页面
+            document.body.appendChild(overlay);
+            
+            // 点击遮罩层也可以关闭
+            overlay.onclick = function(e) {
+                if (e.target === overlay) {
+                    document.body.removeChild(overlay);
+                }
+            };
+        }
+        
+        // ========== 浏览器兼容性Polyfill ==========
+        if (!window.localStorage) {
+            window.localStorage = {
+                data: {},
+                getItem: function(key) { return this.data[key] || null; },
+                setItem: function(key, value) { this.data[key] = value; },
+                removeItem: function(key) { delete this.data[key]; },
+                clear: function() { this.data = {}; }
+            };
+        }
+        if (!window.sessionStorage) {
+            window.sessionStorage = {
+                data: {},
+                getItem: function(key) { return this.data[key] || null; },
+                setItem: function(key, value) { this.data[key] = value; },
+                removeItem: function(key) { delete this.data[key]; },
+                clear: function() { this.data = {}; }
+            };
+        }
+        if (!navigator.clipboard) {
+            navigator.clipboard = {
+                writeText: function(text) {
+                    return new Promise(function(resolve, reject) {
+                        var textarea = document.createElement('textarea');
+                        textarea.value = text;
+                        textarea.style.position = 'fixed';
+                        textarea.style.opacity = '0';
+                        document.body.appendChild(textarea);
+                        textarea.select();
+                        try { document.execCommand('copy'); resolve(); } catch(e) { reject(e); }
+                        finally { document.body.removeChild(textarea); }
+                    });
+                }
+            };
+        }
+        if (!NodeList.prototype.forEach) {
+            NodeList.prototype.forEach = Array.prototype.forEach;
+        }
+        
+        // 模拟大数据（上万条记录）
+        function generateLargeDataset() {
+            const productNames = {
+                1: '牛奶', 2: '面包', 3: '鸡蛋', 4: '酸奶', 5: '饼干',
+                6: '水果', 7: '蔬菜', 8: '饮料', 9: '零食', 10: '调味品',
+                11: '肉类', 12: '海鲜', 13: '豆制品', 14: '冷冻食品', 15: '日用品'
+            };
+            
+            // 生成10000条记录，模拟真实购物数据
+            const transactions = {};
+            const totalRows = 10000;
+            
+            // 定义商品关联概率（模拟真实购物行为）
+            // 重点突出少数几个高关联商品对，让结果更明显
+            const associationRules = [
+                { products: [1, 2], weight: 150 },  // 牛奶和面包 - 最高关联（核心对）
+                { products: [2, 3], weight: 120 },  // 面包和鸡蛋 - 次高关联
+                { products: [1, 4], weight: 90 },   // 牛奶和酸奶 - 中等偏高
+                { products: [5, 8], weight: 70 },   // 饼干和饮料 - 中等
+                { products: [8, 9], weight: 60 },   // 饮料和零食 - 中等
+                { products: [6, 7], weight: 40 },   // 水果和蔬菜 - 较低
+                { products: [11, 12], weight: 30 }, // 肉类和海鲜 - 低
+                { products: [13, 7], weight: 25 },  // 豆制品和蔬菜 - 低
+                { products: [10, 11], weight: 20 }, // 调味品和肉类 - 很低
+                { products: [14, 1], weight: 15 },  // 冷冻食品和牛奶 - 很低
+                { products: [15, 7], weight: 10 }   // 日用品和蔬菜 - 极低
+            ];
+            
+            let currentTransaction = 1;
+            
+            for (let i = 0; i < totalRows; i++) {
+                // 每50-100条记录形成一个交易
+                if (Math.random() < 0.02 || i === 0) {
+                    currentTransaction = Math.floor(Math.random() * 200) + currentTransaction;
+                }
+                
+                // 根据关联规则生成商品
+                let productId = 0;
+                const rand = Math.random() * 100;
+                let cumulative = 0;
+                
+                for (const rule of associationRules) {
+                    cumulative += rule.weight / 8;  // 调整分母，让概率差距更明显
+                    if (rand < cumulative && Math.random() < (rule.weight > 100 ? 0.8 : 0.4)) {
+                        productId = rule.products[Math.floor(Math.random() * rule.products.length)];
+                        break;
+                    }
+                }
+                
+                // 如果没有匹配规则，随机选择商品（概率降低，让关联规则主导）
+                if (productId === 0) {
+                    // 更高概率选择高关联组的商品（1-4, 5, 8-9）
+                    const highGroup = [1, 2, 3, 4, 5, 8, 9];
+                    const allProducts = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+                    productId = Math.random() < 0.7 
+                        ? highGroup[Math.floor(Math.random() * highGroup.length)]
+                        : allProducts[Math.floor(Math.random() * allProducts.length)];
+                }
+                
+                // 添加到交易
+                if (!transactions[currentTransaction]) {
+                    transactions[currentTransaction] = [];
+                }
+                
+                // 确保同一交易中不重复添加相同商品
+                if (!transactions[currentTransaction].includes(productId)) {
+                    transactions[currentTransaction].push(productId);
+                }
+            }
+            
+            return { transactions, productNames, totalRows };
+        }
+
+        // 获取单元格颜色
+        function getCellColor(value, maxValue) {
+            if (value === 0) return '#f0f0f0';
+            const ratio = value / maxValue;
+            if (ratio < 0.2) return '#ffe4cc';
+            if (ratio < 0.4) return '#ffcc99';
+            if (ratio < 0.6) return '#ffb366';
+            if (ratio < 0.8) return '#ff8000';
+            return '#cc0000';
+        }
+
+        // 生成热力图（15×15矩阵，标准HTML表格）
+        function generateHeatmap(incidenceTimes, productNames) {
+            const m = 15; // 改为15×15矩阵
+            const originalM = Object.keys(productNames).length;
+            let maxValue = Math.max(...incidenceTimes);
+            
+            let html = '<table class="heatmap-table">';
+            // 表头行
+            html += '<thead><tr>';
+            html += '<th></th>'; // 左上角空白单元格
+            for (let i = 1; i <= m; i++) {
+                html += `<th>${i}</th>`;
+            }
+            html += '</tr></thead>';
+            
+            // 数据行
+            html += '<tbody>';
+            for (let i = 1; i <= m; i++) {
+                html += '<tr>';
+                html += `<td class="row-label">${i}</td>`; // 行标签
+                for (let j = 1; j <= m; j++) {
+                    // 只在上三角区域（i < j）显示数据
+                    let value = '';
+                    let bgColor = '#f8f9fa'; // 默认浅灰色背景
+                    if (i < j) {
+                        const index = (i - 1) * originalM + j;
+                        value = incidenceTimes[index] || '';
+                        bgColor = value ? getCellColor(value, maxValue) : '#f8f9fa';
+                    }
+                    html += `<td style="background-color:${bgColor};" title="${productNames[i]} - ${productNames[j]}: ${value || 0}次">${value}</td>`;
+                }
+                html += '</tr>';
+            }
+            html += '</tbody></table>';
+            
+            return html;
+        }
+
+        // 全局变量跟踪验证状态
+        let verificationCompleted = false;
+        let currentVerificationType = '';
+        
+        // 自动生成数据验证
+        async function runAutoGenerateAnalysis() {
+            const btn = document.getElementById('btnAutoGenerate');
+            const dataOutput = document.getElementById('dataOutput');
+            const heatmapContainer = document.getElementById('heatmapContainer');
+            const productList = document.getElementById('productList');
+            const maxPairCard = document.getElementById('maxPairCard');
+            
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 正在生成数据...';
+            
+            // 生成大数据
+            dataOutput.innerHTML = '<span class="output-info">[1/4]</span> 🤖 正在生成10000条模拟超市数据...<br>';
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
+            const { transactions, productNames, totalRows } = generateLargeDataset();
+            const totalTransactions = Object.keys(transactions).length;
+            const totalProducts = Object.keys(productNames).length;
+            
+            // 更新统计数据
+            document.getElementById('totalRows').textContent = totalRows.toLocaleString();
+            document.getElementById('totalTransactions').textContent = totalTransactions.toLocaleString();
+            document.getElementById('totalProducts').textContent = totalProducts;
+            
+            let totalItems = 0;
+            for (const key in transactions) {
+                totalItems += transactions[key].length;
+            }
+            document.getElementById('avgItems').textContent = (totalItems / totalTransactions).toFixed(1);
+            
+            dataOutput.innerHTML += '<span class="output-success">[2/4]</span> ✓ 数据生成完成！共 ' + totalTransactions.toLocaleString() + ' 笔交易<br>';
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
+            // 统计关联次数
+            dataOutput.innerHTML += '<span class="output-info">[3/4]</span> 📊 正在统计商品关联次数...<br>';
+            const m = totalProducts;
+            const incidenceTimes = new Array(m * m + 1).fill(0);
+            
+            for (const key in transactions) {
+                const products = transactions[key];
+                for (let i = 0; i < products.length - 1; i++) {
+                    for (let j = i + 1; j < products.length; j++) {
+                        const product1 = products[i];
+                        const product2 = products[j];
+                        const minProduct = Math.min(product1, product2);
+                        const maxProduct = Math.max(product1, product2);
+                        const index = (minProduct - 1) * m + maxProduct;
+                        incidenceTimes[index]++;
+                    }
+                }
+            }
+            
+            await new Promise(resolve => setTimeout(resolve, 800));
+            dataOutput.innerHTML += '<span class="output-success">[4/4]</span> ✓ 关联统计完成！<br>';
+            
+            // 找出最大关联
+            let maxCount = 0;
+            let maxIndex = 0;
+            for (let i = 1; i <= m * m; i++) {
+                if (incidenceTimes[i] > maxCount) {
+                    maxCount = incidenceTimes[i];
+                    maxIndex = i;
+                }
+            }
+            
+            const product1 = Math.floor((maxIndex - 1) / m) + 1;
+            const product2 = ((maxIndex - 1) % m) + 1;
+            
+            dataOutput.innerHTML += '<span class="output-warning">🎉 分析完成！最高关联商品对：</span><br>';
+            dataOutput.innerHTML += `<strong>${productNames[product1]}</strong> 和 <strong>${productNames[product2]}</strong>，关联次数：<strong>${maxCount}</strong> 次<br>`;
+            
+            // 生成热力图
+            heatmapContainer.innerHTML = '<div class="heatmap">' + generateHeatmap(incidenceTimes, productNames) + '</div>';
+            
+            // 更新商品列表
+            let productHtml = '';
+            for (const [id, name] of Object.entries(productNames)) {
+                productHtml += `<div class="product-item"><span class="product-name">${name}</span><span class="product-id">#${id}</span></div>`;
+            }
+            productList.innerHTML = productHtml;
+            
+            // 更新最高关联卡片
+            maxPairCard.style.display = 'block';
+            document.getElementById('maxProductNames').textContent = `${productNames[product1]} + ${productNames[product2]}`;
+            document.getElementById('maxCount').textContent = maxCount;
+            
+            // 生成柱状图
+            generateTopPairsChart(incidenceTimes, productNames, m);
+            
+            btn.disabled = false;
+            btn.innerHTML = '<div style="font-size:1.5rem;margin-bottom:5px;">🔄</div><div style="font-size:0.9rem;">重新生成数据</div><div style="font-size:0.7rem;opacity:0.8;">生成10000条模拟数据</div>';
+            
+            // 标记验证完成
+            markVerificationComplete('auto');
+            
+            // 初始化模拟购物区域（用于后续学生购物验证）
+            initShoppingArea(productNames, incidenceTimes, m);
+        }
+        
+        // 生成柱状图
+        function generateTopPairsChart(incidenceTimes, productNames, m) {
+            const topPairs = [];
+            for (let i = 1; i <= m * m; i++) {
+                if (incidenceTimes[i] > 0) {
+                    const p1 = Math.floor((i - 1) / m) + 1;
+                    const p2 = ((i - 1) % m) + 1;
+                    if (p1 < p2) {
+                        topPairs.push({
+                            name: `${productNames[p1]}-${productNames[p2]}`,
+                            value: incidenceTimes[i]
+                        });
+                    }
+                }
+            }
+            
+            topPairs.sort((a, b) => b.value - a.value);
+            const top10 = topPairs.slice(0, 10);
+            
+            const ctx = document.getElementById('topPairsChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: top10.map(p => p.name),
+                    datasets: [{
+                        label: '关联次数',
+                        data: top10.map(p => p.value),
+                        backgroundColor: 'rgba(102, 126, 234, 0.8)',
+                        borderColor: 'rgba(102, 126, 234, 1)',
+                        borderWidth: 2,
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: '关联次数'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: '商品对'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+        }
+        
+        // 学生购物验证初始化
+        function initStudentShopping() {
+            console.log('initStudentShopping called');
+            
+            const btn = document.getElementById('btnStudentShopping');
+            const dataOutput = document.getElementById('dataOutput');
+            
+            if (!btn) {
+                console.error('btnStudentShopping not found');
+                return;
+            }
+            if (!dataOutput) {
+                console.error('dataOutput not found');
+                return;
+            }
+            
+            btn.disabled = true;
+            
+            // 使用预设的商品数据初始化购物区域
+            const productNames = {
+                1: '牛奶', 2: '面包', 3: '鸡蛋', 4: '酸奶', 5: '饼干',
+                6: '水果', 7: '蔬菜', 8: '饮料', 9: '零食', 10: '调味品',
+                11: '肉类', 12: '海鲜', 13: '豆制品', 14: '冷冻食品', 15: '日用品'
+            };
+            const m = Object.keys(productNames).length;
+            const incidenceTimes = new Array(m * m + 1).fill(0);
+            
+            // 初始化购物区域（会自动初始化多人协作）
+            initShoppingArea(productNames, incidenceTimes, m);
+            
+            dataOutput.innerHTML = '<span class="output-info">🛒 学生购物验证模式已开启！</span><br>';
+            dataOutput.innerHTML += '<span class="output-success">请在下方选择商品加入购物篮，然后点击"结算验证"按钮进行分析。</span><br>';
+            
+            btn.disabled = false;
+            btn.innerHTML = '<div style="font-size:1.5rem;margin-bottom:5px;">🔄</div><div style="font-size:0.9rem;">重新开始购物</div><div style="font-size:0.7rem;opacity:0.8;">自主选购商品验证</div>';
+            
+            // 显示购物面板和班级实时查看面板
+            const shoppingPanel = document.getElementById('shoppingPanel');
+            const classPanel = document.getElementById('classPanel');
+            
+            console.log('shoppingPanel:', shoppingPanel);
+            console.log('classPanel:', classPanel);
+            
+            if (shoppingPanel) {
+                shoppingPanel.style.display = 'block';
+                console.log('shoppingPanel displayed');
+            } else {
+                console.error('shoppingPanel not found');
+            }
+            
+            if (classPanel) {
+                classPanel.style.display = 'block';
+                console.log('classPanel displayed');
+            } else {
+                console.error('classPanel not found');
+            }
+        }
+        
+        // 标记验证完成
+        function markVerificationComplete(type) {
+            verificationCompleted = true;
+            currentVerificationType = type;
+            
+            // 更新学习进度（实验验证环节完成）
+            try {
+                const saved = localStorage.getItem('currentStudent');
+                if (saved) {
+                    const userData = JSON.parse(saved);
+                    if (!userData.taskStatus) userData.taskStatus = {};
+                    if (!userData.taskProgress) userData.taskProgress = {};
+                    
+                    // 更新实验验证任务状态和进度
+                    userData.taskStatus.bigData = 'completed';
+                    userData.taskProgress.bigData = 100;
+                    
+                    localStorage.setItem('currentStudent', JSON.stringify(userData));
+                }
+            } catch (e) {
+                console.error('更新学习进度失败:', e);
+            }
+            
+            // 发送消息给父页面，通知任务完成（触发评价弹窗）
+            if (window.parent && window.parent.postMessage) {
+                window.parent.postMessage({ 
+                    type: 'taskComplete', 
+                    taskKey: 'bigData',
+                    correctCount: 1,
+                    totalQuestions: 1
+                }, '*');
+            }
+            
+            // 显示完成任务操作区域
+            const completeTaskArea = document.getElementById('completeTaskArea');
+            if (completeTaskArea) {
+                completeTaskArea.style.display = 'block';
+            }
+            
+            // 更新完成任务区域的提示文字
+            const completeArea = document.getElementById('completeTaskArea');
+            const title = completeArea.querySelector('h4');
+            const desc = completeArea.querySelector('p');
+            
+            if (type === 'auto') {
+                title.innerHTML = '<i class="fas fa-trophy"></i> 🎉 恭喜完成自动数据验证！';
+                desc.textContent = '您已通过自动生成10000条数据完成验证，选择下一步操作：';
+            } else {
+                title.innerHTML = '<i class="fas fa-trophy"></i> 🎉 恭喜完成学生购物验证！';
+                desc.textContent = '您已通过购物篮结算完成验证，选择下一步操作：';
+                
+                // 同时显示模拟购物验证面板中的完成区域
+                const studentCompleteArea = document.getElementById('studentCompleteArea');
+                if (studentCompleteArea) {
+                    studentCompleteArea.style.display = 'block';
+                }
+            }
+        }
+        
+        // 结算验证（修改版，支持学生购物验证完成后显示按钮）
+        function checkout() {
+            if (shoppingCart.length < 2) {
+                showVerificationResult(false, '请至少选择两种商品进行关联验证！');
+                return;
+            }
+            
+            // 统计购物篮中商品的关联次数（用户自己购物时每个商品对显示1次）
+            const selectedPairs = [];
+            let totalAssociationCount = 0;
+            
+            for (let i = 0; i < shoppingCart.length - 1; i++) {
+                for (let j = i + 1; j < shoppingCart.length; j++) {
+                    const product1 = shoppingCart[i];
+                    const product2 = shoppingCart[j];
+                    
+                    selectedPairs.push({
+                        product1: globalProductNames[product1],
+                        product2: globalProductNames[product2],
+                        count: 1  // 用户自己购物时每个商品对显示1次
+                    });
+                    totalAssociationCount += 1;
+                }
+            }
+            
+            // 找出最高关联的商品对
+            selectedPairs.sort((a, b) => b.count - a.count);
+            const maxPair = selectedPairs[0];
+            
+            // 验证分析结果（如果已有自动生成的数据）
+            const expectedMaxProduct1 = document.getElementById('maxProductNames')?.textContent?.split(' + ')[0] || '';
+            const expectedMaxProduct2 = document.getElementById('maxProductNames')?.textContent?.split(' + ')[1] || '';
+            const expectedMaxCount = parseInt(document.getElementById('maxCount')?.textContent || '0');
+            
+            let isVerified = false;
+            
+            if (maxPair.count === expectedMaxCount && expectedMaxCount > 0) {
+                const hasExpectedPair = selectedPairs.some(p => 
+                    (p.product1 === expectedMaxProduct1 && p.product2 === expectedMaxProduct2) ||
+                    (p.product1 === expectedMaxProduct2 && p.product2 === expectedMaxProduct1)
+                );
+                if (hasExpectedPair) {
+                    isVerified = true;
+                }
+            }
+            
+            // 显示验证结果
+            let details = `<p>您选择了 ${shoppingCart.length} 种商品，共形成 ${selectedPairs.length} 个商品组合：</p>`;
+            details += '<ul style="margin:10px 0 15px 20px;">';
+            for (const pair of selectedPairs) {
+                details += `<li>${pair.product1} + ${pair.product2}: <strong>${pair.count}</strong> 次</li>`;
+            }
+            details += '</ul>';
+            details += `<p>总关联次数：<strong>${totalAssociationCount}</strong> 次</p>`;
+            
+            showVerificationResult(isVerified, details, selectedPairs, maxPair);
+            
+            // 添加到购物历史
+            addToShoppingHistory(shoppingCart.slice(), selectedPairs, totalAssociationCount);
+            
+            // 广播自己的购物数据给其他同学
+            broadcastMyShopping(shoppingCart.slice(), totalAssociationCount);
+            
+            // 标记学生购物验证完成（总是显示按钮，不管之前是否完成过）
+            console.log('准备标记学生购物验证完成');
+            markVerificationComplete('shopping');
+        }
+        
+        // 全局变量存储购物相关数据
+        let shoppingCart = [];
+        let shoppingHistory = [];
+        let globalProductNames = {};
+        let globalIncidenceTimes = [];
+        let globalM = 0;
+        
+        // 多人协作相关变量
+        let classmatesData = [];
+        let currentUserName = '';
+        let updateInterval = null;
+        let totalTransactionsCount = 0; // 交易总数计数器
+        
+        // 生成随机同学数据（模拟其他同学的购物行为）
+        function generateClassmatesData() {
+            const classmateNames = [
+                '小明', '小红', '小刚', '小丽', '小华', '小芳', 
+                '小强', '小美', '小军', '小雪', '小伟', '小琳'
+            ];
+            const avatarColors = [
+                '#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#9b59b6', '#1abc9c',
+                '#e91e63', '#607d8b', '#ff5722', '#00bcd4', '#ff9800', '#795548'
+            ];
+            
+            // 模拟5-8个同学在线
+            const onlineCount = Math.floor(Math.random() * 4) + 5;
+            const data = [];
+            
+            // 重置交易计数
+            totalTransactionsCount = 0;
+            
+            for (let i = 0; i < onlineCount; i++) {
+                // 随机选择2-5种商品
+                const productCount = Math.floor(Math.random() * 4) + 2;
+                const selectedProducts = [];
+                
+                while (selectedProducts.length < productCount) {
+                    const productId = Math.floor(Math.random() * globalM) + 1;
+                    if (!selectedProducts.includes(productId)) {
+                        selectedProducts.push(productId);
+                    }
+                }
+                
+                // 计算关联次数（更合理的计算方式）
+                let totalAssociations = calculateAssociationCount(selectedProducts);
+                
+                // 生成商品对列表
+                const productPairs = generateProductPairs(selectedProducts);
+                
+                // 每个同学初始算一次交易
+                totalTransactionsCount++;
+                
+                data.push({
+                    id: `user_${Date.now()}_${i}`,
+                    name: classmateNames[i % classmateNames.length],
+                    color: avatarColors[i % avatarColors.length],
+                    products: selectedProducts,
+                    totalAssociations: totalAssociations,
+                    productPairs: productPairs,
+                    transactionCount: 1,
+                    timestamp: new Date(Date.now() - Math.floor(Math.random() * 300000)).toLocaleTimeString('zh-CN')
+                });
+            }
+            
+            return data;
+        }
+        
+        // 计算关联次数（合理的计算方式）
+        function calculateAssociationCount(productIds) {
+            let total = 0;
+            const pairCount = productIds.length * (productIds.length - 1) / 2; // 组合数
+            
+            for (let j = 0; j < productIds.length - 1; j++) {
+                for (let k = j + 1; k < productIds.length; k++) {
+                    const min = Math.min(productIds[j], productIds[k]);
+                    const max = Math.max(productIds[j], productIds[k]);
+                    const index = (min - 1) * globalM + max;
+                    
+                    if (globalIncidenceTimes[index]) {
+                        // 如果有预定义的关联次数，使用预定义值的1/3（避免过大）
+                        total += Math.floor(globalIncidenceTimes[index] / 3);
+                    } else {
+                        // 如果没有预定义，随机生成1-8次关联（更合理的范围）
+                        total += Math.floor(Math.random() * 8) + 1;
+                    }
+                }
+            }
+            
+            return total;
+        }
+        
+        // 生成商品对列表
+        function generateProductPairs(productIds) {
+            const pairs = [];
+            for (let j = 0; j < productIds.length - 1; j++) {
+                for (let k = j + 1; k < productIds.length; k++) {
+                    const name1 = globalProductNames[productIds[j]] || `商品${productIds[j]}`;
+                    const name2 = globalProductNames[productIds[k]] || `商品${productIds[k]}`;
+                    pairs.push(`${name1}-${name2}`);
+                }
+            }
+            return pairs.join('、');
+        }
+        
+        // 更新在线用户显示
+        function updateOnlineUsers() {
+            const container = document.getElementById('onlineUsers');
+            
+            if (classmatesData.length === 0) {
+                container.innerHTML = '<p style="text-align:center;color:#999;">等待连接...</p>';
+                return;
+            }
+            
+            let html = '';
+            // 添加自己
+            html += `<div class="user-avatar online" style="background:linear-gradient(135deg, #667eea 0%, #764ba2 100%);" title="${currentUserName || '我'}">
+                ${(currentUserName || '我').charAt(0)}
+            </div>`;
+            
+            // 添加同学
+            for (const classmate of classmatesData) {
+                html += `<div class="user-avatar online" style="background:${classmate.color};" title="${classmate.name}">
+                    ${classmate.name.charAt(0)}
+                </div>`;
+            }
+            
+            container.innerHTML = html;
+        }
+        
+        // 更新同学购物篮显示
+        function updateClassmatesCart() {
+            const container = document.getElementById('classmatesCart');
+            
+            if (classmatesData.length === 0) {
+                container.innerHTML = '<p style="text-align:center;color:#999;">暂无同学购物记录</p>';
+                return;
+            }
+            
+            // 按时间排序（最新的在前）
+            const sortedData = [...classmatesData].sort((a, b) => b.timestamp - a.timestamp);
+            
+            let html = '';
+            for (const classmate of sortedData) {
+                const productTags = classmate.products.map(id => {
+                    const name = globalProductNames[id] || `商品${id}`;
+                    // 检查是否是高关联商品对中的商品
+                    const isHighAssociation = classmate.totalAssociations > 30;
+                    return `<span class="product-tag ${isHighAssociation ? 'high-association' : ''}">${name}</span>`;
+                }).join('');
+                
+                html += `
+                    <div class="classmate-item">
+                        <div class="classmate-header">
+                            <span class="classmate-name">
+                                <span class="user-avatar" style="width:28px;height:28px;font-size:0.9rem;background:${classmate.color};">${classmate.name.charAt(0)}</span>
+                                ${classmate.name}
+                            </span>
+                            <span class="classmate-time">${classmate.timestamp}</span>
+                        </div>
+                        <div class="classmate-products">${productTags}</div>
+                        <div style="margin-top:8px;font-size:0.85rem;color:#666;">
+                            商品对：<strong style="color:#667eea;">${classmate.productPairs || '无'}</strong>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            container.innerHTML = html;
+        }
+        
+        // 更新全班统计
+        function updateTotalStats() {
+            const totalStudents = classmatesData.length + 1; // 包括自己
+            const totalTransactions = totalTransactionsCount + shoppingHistory.length;
+            const totalAssociations = classmatesData.reduce((sum, c) => sum + c.totalAssociations, 0) + 
+                                     shoppingHistory.reduce((sum, h) => sum + h.totalCount, 0);
+            
+            // 统计元素已删除，不再更新
+            const totalStudentsEl = document.getElementById('totalStudents');
+            const totalTransactionsEl = document.getElementById('totalTransactions');
+            const heatmapMiniEl = document.getElementById('associationHeatmapMini');
+            
+            if (totalStudentsEl) totalStudentsEl.textContent = totalStudents;
+            if (totalTransactionsEl) totalTransactionsEl.textContent = totalTransactions;
+            if (heatmapMiniEl) updateMiniHeatmap(totalAssociations);
+        }
+        
+        // 更新迷你热力图
+        function updateMiniHeatmap(totalAssociations) {
+            const container = document.getElementById('associationHeatmapMini');
+            const intensity = Math.min(totalAssociations / 100, 1); // 归一化到0-1
+            
+            let html = '';
+            for (let i = 0; i < 25; i++) {
+                // 根据位置和总体强度生成不同颜色
+                const noise = Math.random() * 0.3;
+                const cellIntensity = Math.min(intensity + noise, 1);
+                const level = Math.floor(cellIntensity * 5);
+                html += `<div class="heatmap-mini-cell" style="background: rgba(76, 175, 80, ${0.3 + cellIntensity * 0.7});"></div>`;
+            }
+            
+            container.innerHTML = html;
+        }
+        
+        // 更新商品关联热力图（二维矩阵样式）
+        function updateShoppingHeatmap() {
+            const container = document.getElementById('shoppingHeatmap');
+            
+            if (!container) {
+                console.log('shoppingHeatmap container not found');
+                return;
+            }
+            
+            if (globalM <= 0) {
+                container.innerHTML = '<p style="text-align:center;color:#999;padding:30px 0;">等待数据加载...</p>';
+                return;
+            }
+            
+            // 初始化关联矩阵
+            const associationMatrix = [];
+            for (let i = 0; i < globalM; i++) {
+                associationMatrix[i] = [];
+                for (let j = 0; j < globalM; j++) {
+                    associationMatrix[i][j] = 0;
+                }
+            }
+            
+            // 从购物记录中统计关联
+            const allTransactions = [];
+            
+            // 添加同学购物记录
+            for (const classmate of classmatesData) {
+                if (classmate.products && classmate.products.length >= 2) {
+                    allTransactions.push([...classmate.products]);
+                }
+            }
+            
+            // 添加自己的购物记录
+            for (const record of shoppingHistory) {
+                if (record.products && record.products.length >= 2) {
+                    allTransactions.push([...record.products]);
+                }
+            }
+            
+            // 计算关联次数
+            for (const transaction of allTransactions) {
+                for (let i = 0; i < transaction.length; i++) {
+                    for (let j = i + 1; j < transaction.length; j++) {
+                        const p1 = transaction[i] - 1;
+                        const p2 = transaction[j] - 1;
+                        if (p1 >= 0 && p1 < globalM && p2 >= 0 && p2 < globalM) {
+                            associationMatrix[p1][p2]++;
+                            associationMatrix[p2][p1]++;
+                        }
+                    }
+                }
+            }
+            
+            // 找出最大关联次数
+            let maxCount = 1;
+            for (let i = 0; i < globalM; i++) {
+                for (let j = 0; j < globalM; j++) {
+                    if (associationMatrix[i][j] > maxCount) {
+                        maxCount = associationMatrix[i][j];
+                    }
+                }
+            }
+            
+            const productIcons = ['🥛', '🍞', '🥚', '🥤', '🍪', '🍎', '🥬', '🍶', '🍟', '🧂', '🥩', '🦐', '🫘', '🧊', '🧴'];
+            
+            // 生成二维矩阵热力图
+            let html = '<div class="association-heatmap">';
+            
+            // 顶部空白 + 列标签
+            html += '<div class="heatmap-row">';
+            html += '<div class="heatmap-corner"></div>';
+            for (let j = 0; j < globalM; j++) {
+                const icon = productIcons[j % productIcons.length];
+                html += `<div class="heatmap-label">${icon}</div>`;
+            }
+            html += '</div>';
+            
+            // 数据行
+            for (let i = 0; i < globalM; i++) {
+                html += '<div class="heatmap-row">';
+                // 行标签
+                const icon = productIcons[i % productIcons.length];
+                html += `<div class="heatmap-label">${icon}</div>`;
+                
+                // 数据单元格 - 只在上三角显示（j > i），因为商品对等价
+                for (let j = 0; j < globalM; j++) {
+                    const count = associationMatrix[i][j];
+                    const name1 = globalProductNames[i + 1] || `商品${i + 1}`;
+                    const name2 = globalProductNames[j + 1] || `商品${j + 1}`;
+                    
+                    // 只在上三角区域显示数据（j > i），对角线和下三角不显示
+                    if (j > i) {
+                        const level = getHeatmapLevel(count, maxCount);
+                        html += `
+                            <div class="heatmap-cell heatmap-level-${level}" title="${name1} - ${name2}: ${count}次关联">
+                                ${count > 0 ? count : ''}
+                            </div>
+                        `;
+                    } else {
+                        // 下三角和对角线显示空白
+                        html += `
+                            <div class="heatmap-cell heatmap-empty" title="${name1} - ${name2}">
+                            </div>
+                        `;
+                    }
+                }
+                html += '</div>';
+            }
+            
+            html += '</div>';
+            
+            container.innerHTML = html;
+        }
+        
+        // 获取热力图等级
+        function getHeatmapLevel(count, maxCount) {
+            if (maxCount === 0) return 0;
+            const ratio = count / maxCount;
+            if (ratio < 0.2) return 0;
+            if (ratio < 0.4) return 1;
+            if (ratio < 0.6) return 2;
+            if (ratio < 0.8) return 3;
+            return 4;
+        }
+        
+        // 初始化多人协作
+        function initCollaboration() {
+            // 设置当前用户名称（从localStorage获取或随机生成）
+            try {
+                // 先检查localStorage是否可用
+                const testKey = '__storage_test__';
+                localStorage.setItem(testKey, testKey);
+                localStorage.removeItem(testKey);
+                
+                const saved = localStorage.getItem('currentStudent');
+                if (saved) {
+                    const userData = JSON.parse(saved);
+                    currentUserName = userData.name || `学生${Math.floor(Math.random() * 100) + 1}`;
+                } else {
+                    currentUserName = `学生${Math.floor(Math.random() * 100) + 1}`;
+                }
+            } catch (e) {
+                console.log('localStorage不可用，使用随机用户名');
+                currentUserName = `学生${Math.floor(Math.random() * 100) + 1}`;
+            }
+            
+            // 尝试从 localStorage 恢复之前的购物数据
+            try {
+                const savedData = localStorage.getItem('shoppingSessionData');
+                if (savedData) {
+                    const sessionData = JSON.parse(savedData);
+                    if (sessionData.classmatesData) {
+                        classmatesData = sessionData.classmatesData;
+                    } else {
+                        classmatesData = generateClassmatesData();
+                    }
+                    if (sessionData.shoppingHistory) {
+                        shoppingHistory = sessionData.shoppingHistory;
+                    }
+                } else {
+                    classmatesData = generateClassmatesData();
+                }
+            } catch (e) {
+                console.log('恢复购物数据失败，使用新数据');
+                classmatesData = generateClassmatesData();
+            }
+            
+            // 更新显示
+            updateOnlineUsers();
+            updateClassmatesCart();
+            updateTotalStats();
+            updateShoppingHeatmap(); // 更新购物热力图
+            
+            // 添加初始事件日志
+            const logContainer = document.getElementById('liveLog');
+            logContainer.innerHTML = `<div style="padding:4px 0; color:#999;">[${new Date().toLocaleTimeString('zh-CN')}] 🎉 多人协作已连接，${classmatesData.length} 位同学在线</div>`;
+            
+            // 启动实时更新（每3-6秒随机模拟一次同学购物，更真实）
+            if (updateInterval) clearInterval(updateInterval);
+            scheduleNextClassmateUpdate();
+        }
+        
+        // 调度下一次同学更新（随机间隔3-6秒）
+        function scheduleNextClassmateUpdate() {
+            const delay = Math.floor(Math.random() * 3000) + 3000; // 3-6秒
+            updateInterval = setTimeout(() => {
+                simulateClassmateShopping();
+                scheduleNextClassmateUpdate(); // 继续调度下一次
+            }, delay);
+        }
+        
+        // 保存购物会话数据到 localStorage
+        function saveShoppingSessionData() {
+            try {
+                const sessionData = {
+                    classmatesData: classmatesData,
+                    shoppingHistory: shoppingHistory,
+                    totalTransactionsCount: totalTransactionsCount,
+                    savedAt: Date.now()
+                };
+                localStorage.setItem('shoppingSessionData', JSON.stringify(sessionData));
+            } catch (e) {
+                console.log('保存购物数据失败:', e);
+            }
+        }
+        
+        // 模拟同学购物（随机更新一个同学的购物篮）
+        function simulateClassmateShopping() {
+            if (classmatesData.length === 0) return;
+            
+            // 随机选择一个同学更新购物篮
+            const randomIndex = Math.floor(Math.random() * classmatesData.length);
+            const classmate = classmatesData[randomIndex];
+            
+            // 随机选择2-5种商品
+            const productCount = Math.floor(Math.random() * 4) + 2;
+            const selectedProducts = [];
+            
+            while (selectedProducts.length < productCount) {
+                const productId = Math.floor(Math.random() * globalM) + 1;
+                if (!selectedProducts.includes(productId)) {
+                    selectedProducts.push(productId);
+                }
+            }
+            
+            // 计算关联次数（使用更合理的方法）
+            const totalAssociations = calculateAssociationCount(selectedProducts);
+            
+            // 生成商品对列表
+            const productPairs = generateProductPairs(selectedProducts);
+            
+            // 增加交易计数
+            totalTransactionsCount++;
+            
+            // 记录更新前的商品用于比较
+            const oldProducts = classmate.products || [];
+            const newProductNames = selectedProducts.map(id => globalProductNames[id] || `商品${id}`);
+            
+            // 更新同学数据
+            classmatesData[randomIndex] = {
+                ...classmate,
+                products: selectedProducts,
+                totalAssociations: totalAssociations,
+                productPairs: productPairs,
+                transactionCount: (classmate.transactionCount || 1) + 1,
+                timestamp: new Date().toLocaleTimeString('zh-CN'),
+                isUpdating: true
+            };
+            
+            // 显示实时通知
+            showLiveNotification(classmate.name, newProductNames, totalAssociations);
+            
+            // 添加事件日志
+            addLiveLog(classmate.name, newProductNames, '结算购物篮');
+            
+            // 更新显示（带动画）
+            updateOnlineUsers();
+            updateClassmatesCartWithAnimation(randomIndex);
+            updateTotalStats();
+            updateShoppingHeatmap(); // 更新购物热力图
+            
+            // 清除更新状态
+            setTimeout(() => {
+                if (classmatesData[randomIndex]) {
+                    classmatesData[randomIndex].isUpdating = false;
+                    updateClassmatesCart();
+                }
+            }, 1000);
+            
+            // 保存购物数据到 localStorage
+            saveShoppingSessionData();
+        }
+        
+        // 显示实时通知
+        function showLiveNotification(classmateName, products, associations) {
+            const indicator = document.getElementById('liveIndicator');
+            const message = document.getElementById('liveMessage');
+            
+            message.innerHTML = `<strong>${classmateName}</strong> 刚完成购物！购买了 ${products.join('、')}，关联次数 <strong>${associations}</strong> 次`;
+            indicator.style.display = 'flex';
+            
+            // 3秒后隐藏
+            setTimeout(() => {
+                indicator.style.display = 'none';
+            }, 3000);
+        }
+        
+        // 添加实时事件日志
+        function addLiveLog(classmateName, products, action) {
+            const logContainer = document.getElementById('liveLog');
+            const time = new Date().toLocaleTimeString('zh-CN');
+            const productText = products.length > 0 ? `（${products.join('、')}）` : '';
+            
+            const logItem = document.createElement('div');
+            logItem.style.cssText = 'padding:4px 0; border-bottom:1px dashed #ddd; animation:fadeIn 0.3s ease-out;';
+            logItem.innerHTML = `<span style="color:#999;">[${time}]</span> <span style="color:#2e7d32;">${classmateName}</span> ${action}${productText}`;
+            
+            // 如果当前是"等待事件..."，先清空
+            if (logContainer.querySelector('p')) {
+                logContainer.innerHTML = '';
+            }
+            
+            // 添加到顶部
+            logContainer.insertBefore(logItem, logContainer.firstChild);
+            
+            // 保持最多5条日志
+            while (logContainer.children.length > 5) {
+                logContainer.removeChild(logContainer.lastChild);
+            }
+        }
+        
+        // 带动画更新同学购物篮
+        function updateClassmatesCartWithAnimation(updatedIndex) {
+            const container = document.getElementById('classmatesCart');
+            
+            if (classmatesData.length === 0) {
+                container.innerHTML = '<p style="text-align:center;color:#999;">暂无同学购物记录</p>';
+                return;
+            }
+            
+            // 按时间排序（最新的在前）
+            const sortedData = [...classmatesData].sort((a, b) => b.timestamp - a.timestamp);
+            
+            let html = '';
+            for (let i = 0; i < sortedData.length; i++) {
+                const classmate = sortedData[i];
+                const isUpdated = sortedData.findIndex(c => c.id === classmatesData[updatedIndex]?.id) === i;
+                
+                const productTags = classmate.products.map(id => {
+                    const name = globalProductNames[id] || `商品${id}`;
+                    const isHighAssociation = classmate.totalAssociations > 30;
+                    return `<span class="product-tag ${isHighAssociation ? 'high-association' : ''}">${name}</span>`;
+                }).join('');
+                
+                html += `
+                    <div class="classmate-item ${isUpdated ? 'updating' : ''}" data-user-id="${classmate.id}">
+                        <div class="classmate-header">
+                            <span class="classmate-name">
+                                <span class="user-avatar" style="width:28px;height:28px;font-size:0.9rem;background:${classmate.color};">${classmate.name.charAt(0)}</span>
+                                ${classmate.name}
+                                ${isUpdated ? '<span class="shopping-action checkout">✓ 刚结算</span>' : ''}
+                            </span>
+                            <span class="classmate-time">${classmate.timestamp}</span>
+                        </div>
+                        <div class="classmate-products">${productTags}</div>
+                        <div style="margin-top:8px;font-size:0.85rem;color:#666;">
+                            商品对：<strong style="color:#667eea;">${classmate.productPairs || '无'}</strong>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            container.innerHTML = html;
+        }
+        
+        // 广播自己的购物数据（结算时调用）
+        function broadcastMyShopping(products, totalCount) {
+            // 在实际应用中，这里会发送到服务器
+            // 模拟：添加到同学列表的前端显示
+            
+            // 检查自己是否已经在同学列表中
+            const myId = 'current_user';
+            const existingIndex = classmatesData.findIndex(c => c.id === myId);
+            
+            // 生成商品对列表
+            const productPairs = generateProductPairs(products);
+            
+            if (existingIndex >= 0) {
+                // 更新已有的记录
+                classmatesData[existingIndex] = {
+                    ...classmatesData[existingIndex],
+                    products: products,
+                    totalAssociations: totalCount,
+                    productPairs: productPairs,
+                    transactionCount: (classmatesData[existingIndex].transactionCount || 1) + 1,
+                    timestamp: new Date().toLocaleTimeString('zh-CN')
+                };
+            } else {
+                // 添加新记录
+                classmatesData.push({
+                    id: myId,
+                    name: currentUserName || '我',
+                    color: '#667eea',
+                    products: products,
+                    totalAssociations: totalCount,
+                    productPairs: productPairs,
+                    transactionCount: 1,
+                    timestamp: new Date().toLocaleTimeString('zh-CN')
+                });
+            }
+            
+            // 添加自己的购物记录到实时日志
+            const productNames = products.map(id => globalProductNames[id] || `商品${id}`);
+            addLiveLog(currentUserName || '我', productNames, '完成购物');
+            
+            // 更新显示
+            updateOnlineUsers();
+            updateClassmatesCart();
+            
+            // 更新统计和热力图
+            updateTotalStats();
+            updateShoppingHeatmap();
+        }
+        
+        // 初始化购物区域
+        function initShoppingArea(productNames, incidenceTimes, m) {
+            globalProductNames = productNames;
+            globalIncidenceTimes = incidenceTimes;
+            globalM = m;
+            
+            // 初始化多人协作功能
+            initCollaboration();
+            
+            const productGrid = document.getElementById('shoppingProductGrid');
+            const productIcons = ['🥛', '🍞', '🥚', '🥤', '🍪', '🍎', '🥬', '🍶', '🍟', '🧂', '🥩', '🦐', '🫘', '🧊', '🧴'];
+            
+            let html = '';
+            for (let i = 1; i <= m; i++) {
+                html += `
+                    <div class="product-card" data-product-id="${i}" onclick="toggleProduct(${i})">
+                        <div style="font-size:2rem;margin-bottom:8px;">${productIcons[i-1] || '📦'}</div>
+                        <div class="product-card-name">${productNames[i]}</div>
+                        <div class="product-card-id">#${i}</div>
+                    </div>
+                `;
+            }
+            productGrid.innerHTML = html;
+            
+            // 启用购物按钮
+            document.getElementById('btnAddAll').disabled = false;
+            document.getElementById('btnClearCart').disabled = false;
+            document.getElementById('btnCheckout').disabled = false;
+        }
+        
+        // 切换商品选中状态
+        function toggleProduct(productId) {
+            const card = document.querySelector(`.product-card[data-product-id="${productId}"]`);
+            const index = shoppingCart.indexOf(productId);
+            
+            if (index > -1) {
+                shoppingCart.splice(index, 1);
+                card.classList.remove('selected');
+            } else {
+                shoppingCart.push(productId);
+                card.classList.add('selected');
+            }
+            
+            updateCartDisplay();
+        }
+        
+        // 更新购物篮显示
+        function updateCartDisplay() {
+            const cart = document.getElementById('shoppingCart');
+            const summary = document.getElementById('cartSummary');
+            const itemCount = document.getElementById('cartItemCount');
+            const productList = document.getElementById('cartProductList');
+            
+            if (shoppingCart.length === 0) {
+                cart.innerHTML = '<div style="text-align:center;color:#999;">购物篮为空，点击商品添加</div>';
+                summary.style.display = 'none';
+                document.getElementById('verificationResult').style.display = 'none';
+            } else {
+                let html = '';
+                let names = [];
+                for (const id of shoppingCart) {
+                    html += `
+                        <div class="cart-item">
+                            <span class="cart-item-name">${globalProductNames[id]}</span>
+                            <button class="cart-item-remove" onclick="removeFromCart(${id})">×</button>
+                        </div>
+                    `;
+                    names.push(globalProductNames[id]);
+                }
+                cart.innerHTML = html;
+                summary.style.display = 'block';
+                itemCount.textContent = shoppingCart.length;
+                productList.textContent = names.join(' + ');
+            }
+        }
+        
+        // 从购物篮移除商品
+        function removeFromCart(productId) {
+            const index = shoppingCart.indexOf(productId);
+            if (index > -1) {
+                shoppingCart.splice(index, 1);
+                const card = document.querySelector(`.product-card[data-product-id="${productId}"]`);
+                if (card) card.classList.remove('selected');
+                updateCartDisplay();
+            }
+        }
+        
+        // 全选添加
+        function addAllProducts() {
+            for (let i = 1; i <= globalM; i++) {
+                if (!shoppingCart.includes(i)) {
+                    shoppingCart.push(i);
+                    const card = document.querySelector(`.product-card[data-product-id="${i}"]`);
+                    if (card) card.classList.add('selected');
+                }
+            }
+            updateCartDisplay();
+        }
+        
+        // 清空购物篮
+        function clearCart() {
+            shoppingCart = [];
+            document.querySelectorAll('.product-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            updateCartDisplay();
+        }
+        
+        // 结算验证
+        function checkout() {
+            if (shoppingCart.length < 2) {
+                showVerificationResult(false, '请至少选择两种商品进行关联验证！');
+                return;
+            }
+            
+            // 统计购物篮中商品的关联次数（用户自己购物时每个商品对显示1次）
+            const selectedPairs = [];
+            let totalAssociationCount = 0;
+            
+            for (let i = 0; i < shoppingCart.length - 1; i++) {
+                for (let j = i + 1; j < shoppingCart.length; j++) {
+                    const product1 = shoppingCart[i];
+                    const product2 = shoppingCart[j];
+                    
+                    selectedPairs.push({
+                        product1: globalProductNames[product1],
+                        product2: globalProductNames[product2],
+                        count: 1  // 用户自己购物时每个商品对显示1次
+                    });
+                    totalAssociationCount += 1;
+                }
+            }
+            
+            // 找出最高关联的商品对
+            selectedPairs.sort((a, b) => b.count - a.count);
+            const maxPair = selectedPairs[0];
+            
+            // 验证分析结果
+            const expectedMaxProduct1 = document.getElementById('maxProductNames')?.textContent?.split(' + ')[0] || '';
+            const expectedMaxProduct2 = document.getElementById('maxProductNames')?.textContent?.split(' + ')[1] || '';
+            const expectedMaxCount = parseInt(document.getElementById('maxCount')?.textContent || '0');
+            
+            let isVerified = false;
+            let verifiedPairs = [];
+            
+            if (maxPair.count === expectedMaxCount) {
+                const hasExpectedPair = selectedPairs.some(p => 
+                    (p.product1 === expectedMaxProduct1 && p.product2 === expectedMaxProduct2) ||
+                    (p.product1 === expectedMaxProduct2 && p.product2 === expectedMaxProduct1)
+                );
+                if (hasExpectedPair) {
+                    isVerified = true;
+                    verifiedPairs.push(`已验证：${expectedMaxProduct1} + ${expectedMaxProduct2} 关联次数 ${expectedMaxCount} 次`);
+                }
+            }
+            
+            // 显示验证结果
+            let details = `<p>您选择了 ${shoppingCart.length} 种商品，共形成 ${selectedPairs.length} 个商品组合：</p>`;
+            details += '<ul style="margin:10px 0 15px 20px;">';
+            for (const pair of selectedPairs) {
+                details += `<li>${pair.product1} + ${pair.product2}: <strong>${pair.count}</strong> 次</li>`;
+            }
+            details += '</ul>';
+            details += `<p>总关联次数：<strong>${totalAssociationCount}</strong> 次</p>`;
+            
+            showVerificationResult(isVerified, details, selectedPairs, maxPair);
+            
+            // 添加到购物历史
+            addToShoppingHistory(shoppingCart.slice(), selectedPairs, totalAssociationCount);
+            
+            // 保存购物数据到 localStorage
+            saveShoppingSessionData();
+            
+            // 标记学生购物验证完成，显示完成任务区域
+            markVerificationComplete('shopping');
+        }
+
+        // 显示验证结果
+        function showVerificationResult(isSuccess, message, pairs = [], maxPair = null) {
+            const result = document.getElementById('verificationResult');
+            const title = result.querySelector('.verification-title');
+            const details = result.querySelector('.verification-details');
+            const compare = document.getElementById('verificationCompare');
+            
+            result.className = `verification-result ${isSuccess ? 'success' : 'warning'}`;
+            
+            if (isSuccess) {
+                title.innerHTML = '<i class="fas fa-check-circle"></i> 验证成功！';
+            } else {
+                title.innerHTML = '<i class="fas fa-info-circle"></i> 验证分析';
+            }
+            
+            details.innerHTML = message;
+            
+            // 显示对比分析
+            if (pairs.length > 0 && maxPair) {
+                let compareHtml = '';
+                compareHtml += '<div class="compare-row"><div class="compare-label">购物篮商品数</div><div class="compare-value">' + shoppingCart.length + ' 种</div></div>';
+                compareHtml += '<div class="compare-row"><div class="compare-label">商品组合数</div><div class="compare-value">' + pairs.length + ' 组</div></div>';
+                compareHtml += '<div class="compare-row"><div class="compare-label">最高关联组合</div><div class="compare-value">' + maxPair.product1 + ' + ' + maxPair.product2 + '</div></div>';
+                compareHtml += '<div class="compare-row"><div class="compare-label">最高关联次数</div><div class="compare-value" style="color:#e74c3c;">' + maxPair.count + ' 次</div></div>';
+                compare.innerHTML = compareHtml;
+            }
+        }
+        
+        // 添加到购物历史
+        function addToShoppingHistory(products, pairs, totalCount) {
+            const record = {
+                id: Date.now(),
+                time: new Date().toLocaleString('zh-CN'),
+                products: products.map(id => globalProductNames[id]),
+                pairs: pairs,
+                totalCount: totalCount
+            };
+            
+            shoppingHistory.unshift(record);
+            if (shoppingHistory.length > 10) {
+                shoppingHistory.pop();
+            }
+            
+            updateShoppingHistoryDisplay();
+        }
+        
+        // 更新购物历史显示
+        function updateShoppingHistoryDisplay() {
+            const history = document.getElementById('shoppingHistory');
+            
+            if (shoppingHistory.length === 0) {
+                history.innerHTML = '<p style="text-align:center;color:#999;">暂无购物记录</p>';
+                return;
+            }
+            
+            let html = '';
+            for (const record of shoppingHistory) {
+                html += `
+                    <div style="background:white; border-radius:8px; padding:12px; margin-bottom:10px; border-left:4px solid #667eea;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                            <span style="font-weight:bold;color:#333;">购物清单 #${record.id.toString().slice(-6)}</span>
+                            <span style="font-size:0.8rem;color:#999;">${record.time}</span>
+                        </div>
+                        <div style="font-size:0.9rem;color:#666; margin-bottom:8px;">
+                            商品：${record.products.join('、')}
+                        </div>
+                        <div style="font-size:0.85rem;color:#999;">
+                            总关联次数：<strong style="color:#667eea;">${record.totalCount}</strong> 次
+                        </div>
+                    </div>
+                `;
+            }
+            history.innerHTML = html;
+        }
+        
+        // 记录操作错误
+        function recordOperationError(message, element) {
+            // 发送消息给父页面
+            if (window.parent && window.parent.postMessage) {
+                window.parent.postMessage({
+                    type: 'operationError',
+                    task: 'bigData',
+                    message: message,
+                    element: element
+                }, '*');
+            }
+            
+            // 同时保存到localStorage
+            try {
+                const saved = localStorage.getItem('currentStudent');
+                if (saved) {
+                    const userData = JSON.parse(saved);
+                    if (!userData.operationErrors) userData.operationErrors = [];
+                    userData.operationErrors.push({
+                        task: 'bigData',
+                        message: message,
+                        element: element,
+                        timestamp: Date.now()
+                    });
+                    localStorage.setItem('currentStudent', JSON.stringify(userData));
+                }
+            } catch (e) {
+                console.error('保存操作错误失败:', e);
+            }
+        }
+
+        // 完成任务
+        function completeTask() {
+            // 计算正确次数（拓展分析任务完成即为正确，计1题）
+            const correctAnswers = 1;
+            
+            // 发送消息给父页面，通知任务完成
+            if (window.parent && window.parent.postMessage) {
+                window.parent.postMessage({ 
+                    type: 'taskComplete', 
+                    taskKey: 'bigData',
+                    correctCount: correctAnswers,
+                    totalQuestions: 1
+                }, '*');
+            }
+            
+            // 更新localStorage中的任务状态
+            try {
+                const saved = localStorage.getItem('currentStudent');
+                if (saved) {
+                    const userData = JSON.parse(saved);
+                    if (!userData.taskStatus) userData.taskStatus = {};
+                    if (!userData.taskProgress) userData.taskProgress = {};
+                    if (!userData.correctCount) userData.correctCount = {};
+                    userData.taskStatus.bigData = 'completed';
+                    userData.taskProgress.bigData = 100;
+                    userData.correctCount.bigData = (userData.correctCount.bigData || 0) + correctAnswers;
+                    localStorage.setItem('currentStudent', JSON.stringify(userData));
+                }
+            } catch (e) {}
+            
+            // 跳转到数据预处理任务
+            window.location.href = 'data-preprocessing.html';
+        }
+
+        // 开始拓展任务
+        function startExtendedTask() {
+            // 显示拓展任务弹窗
+            showExtendedTaskModal();
+        }
+
+        // 再学一遍
+        function restartLearning() {
+            // 跳转到数据预处理页面，重新开始学习
+            window.location.href = 'data-preprocessing.html';
+        }
+
+        // 显示拓展任务弹窗
+        function showExtendedTaskModal() {
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.7);
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                z-index: 10000;
+            `;
+            
+            const content = document.createElement('div');
+            content.style.cssText = `
+                background: white;
+                border-radius: 15px;
+                padding: 25px;
+                max-width: 480px;
+                width: 90%;
+                max-height: 92vh;
+                overflow-y: auto;
+                box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            `;
+            
+            content.innerHTML = `
+                <h2 style="color: #2196f3; margin:0 0 20px 0; text-align:center;">
+                    <i class="fas fa-puzzle-piece"></i> 拓展任务
+                </h2>
+                <div style="border-left:4px solid #2196f3; padding-left:15px; margin-bottom:20px;">
+                    <p style="margin:0; color:#666;">基于本节课所学的商品关联分析知识，完成以下拓展任务：</p>
+                </div>
+                
+                <!-- 任务一：多商品组合分析 -->
+                <div style="margin-bottom:15px; padding:12px; background:#f8f9fa; border-radius:8px;">
+                    <h3 style="color:#333; margin:0 0 8px 0; display:flex; align-items:center; font-size:1rem;">
+                        <span style="margin-right:6px;">📊</span> 拓展任务一：多商品组合分析
+                    </h3>
+                    <div style="margin-bottom:8px; padding:8px; background:#e3f2fd; border-radius:6px;">
+                        <p style="margin:0 0 5px 0; font-weight:bold; color:#1565c0; font-size:0.85rem;">🎯 任务目标：</p>
+                        <p style="margin:0; color:#666; font-size:0.85rem;">理解如何将两商品关联分析扩展到多商品组合</p>
+                    </div>
+                    <div style="margin-bottom:8px;">
+                        <p style="margin:0 0 5px 0; font-weight:bold; color:#388e3c; font-size:0.85rem;">📋 引导步骤：</p>
+                        <ol style="margin:0; padding-left:18px; color:#666; font-size:0.82rem;">
+                            <li style="margin-bottom:3px;">回顾课堂所学的二维数组统计方法</li>
+                            <li style="margin-bottom:3px;">思考：如果有3种商品，需要统计多少种组合？(提示：C(3,2)=3)</li>
+                            <li style="margin-bottom:3px;">尝试写出三商品组合的关联次数计算公式</li>
+                            <li style="margin-bottom:3px;">思考时间复杂度的变化规律</li>
+                            <li>设计支持N种商品的关联分析算法框架</li>
+                        </ol>
+                    </div>
+                    <div style="padding:8px; background:#fff3e0; border-radius:6px;">
+                        <p style="margin:0 0 3px 0; font-weight:bold; color:#e65100; font-size:0.85rem;">💡 提示：</p>
+                        <p style="margin:0; color:#666; font-size:0.82rem;">可以使用组合数学公式 C(n,2) = n(n-1)/2 计算商品组合数量</p>
+                    </div>
+                </div>
+                
+                <!-- 任务二：购物篮优化建议 -->
+                <div style="margin-bottom:15px; padding:12px; background:#f8f9fa; border-radius:8px;">
+                    <h3 style="color:#333; margin:0 0 8px 0; display:flex; align-items:center; font-size:1rem;">
+                        <span style="margin-right:6px;">🛒</span> 拓展任务二：购物篮优化建议
+                    </h3>
+                    <div style="margin-bottom:8px; padding:8px; background:#e8f5e9; border-radius:6px;">
+                        <p style="margin:0 0 5px 0; font-weight:bold; color:#2e7d32; font-size:0.85rem;">🎯 任务目标：</p>
+                        <p style="margin:0; color:#666; font-size:0.85rem;">将关联分析知识应用于实际商业场景</p>
+                    </div>
+                    <div style="margin-bottom:8px;">
+                        <p style="margin:0 0 5px 0; font-weight:bold; color:#388e3c; font-size:0.85rem;">📋 引导步骤：</p>
+                        <ol style="margin:0; padding-left:18px; color:#666; font-size:0.82rem;">
+                            <li style="margin-bottom:3px;">分析课堂实验中得到的商品关联数据</li>
+                            <li style="margin-bottom:3px;">找出关联度最高的商品组合（如：牛奶+面包）</li>
+                            <li style="margin-bottom:3px;">设计超市货架摆放方案：高关联商品相邻摆放</li>
+                            <li style="margin-bottom:3px;">设计捆绑销售促销方案（如：买A送B优惠券）</li>
+                            <li>思考如何通过商品推荐提升客户购买量</li>
+                        </ol>
+                    </div>
+                    <div style="padding:8px; background:#fff3e0; border-radius:6px;">
+                        <p style="margin:0 0 3px 0; font-weight:bold; color:#e65100; font-size:0.85rem;">💡 提示：</p>
+                        <p style="margin:0; color:#666; font-size:0.82rem;">参考"啤酒与尿布"经典案例，思考关联分析的商业价值</p>
+                    </div>
+                </div>
+                <!-- 任务三：算法优化探究 -->
+                <div style="margin-bottom:20px; padding:12px; background:#f8f9fa; border-radius:8px;">
+                    <h3 style="color:#333; margin:0 0 8px 0; display:flex; align-items:center; font-size:1rem;">
+                        <span style="margin-right:6px;">💡</span> 拓展任务三：算法优化探究
+                    </h3>
+                    <div style="margin-bottom:8px; padding:8px; background:#f3e5f5; border-radius:6px;">
+                        <p style="margin:0 0 5px 0; font-weight:bold; color:#6a1b9a; font-size:0.85rem;">🎯 任务目标：</p>
+                        <p style="margin:0; color:#666; font-size:0.85rem;">深入理解算法效率，探索优化方案</p>
+                    </div>
+                    <div style="margin-bottom:8px;">
+                        <p style="margin:0 0 5px 0; font-weight:bold; color:#388e3c; font-size:0.85rem;">📋 引导步骤：</p>
+                        <ol style="margin:0; padding-left:18px; color:#666; font-size:0.82rem;">
+                            <li style="margin-bottom:3px;">回顾课堂使用的双重循环算法</li>
+                            <li style="margin-bottom:3px;">分析时间复杂度：外层循环O(n)，内层循环O(n)，总计O(n²)</li>
+                            <li style="margin-bottom:3px;">思考优化方向：空间换时间？使用哈希表？</li>
+                            <li style="margin-bottom:3px;">研究Apriori算法的核心思想：先找频繁项集</li>
+                            <li>对比不同算法在大数据量下的表现</li>
+                        </ol>
+                    </div>
+                    <div style="padding:8px; background:#fff3e0; border-radius:6px;">
+                        <p style="margin:0 0 3px 0; font-weight:bold; color:#e65100; font-size:0.85rem;">💡 提示：</p>
+                        <p style="margin:0; color:#666; font-size:0.82rem;">Apriori算法利用"频繁项集的子集也是频繁的"这一性质来剪枝，减少计算量</p>
+                    </div>
+                </div>
+                <div style="text-align:center;">
+                    <button onclick="markExtendedTaskComplete(); modal.remove();" 
+                            style="background:#4caf50; color:white; border:none; padding:12px 30px; border-radius:5px; font-size:1rem; font-weight:bold; cursor:pointer;">
+                        <i class="fas fa-check-circle"></i> 我已完成拓展任务
+                    </button>
+                </div>
+            `;
+            
+            modal.appendChild(content);
+            document.body.appendChild(modal);
+            
+            modal.addEventListener('click', function(e) {
+                if (e.target === modal) {
+                    modal.remove();
+                }
+            });
+        }
+
+        // 标记拓展任务完成
+        function markExtendedTaskComplete() {
+            if (window.parent && window.parent !== window) {
+                window.parent.location.href = 'index.html';
+            } else {
+                window.location.href = 'index.html';
+            }
+        }
+
+        // 绑定事件（在DOM加载完成后执行）
+        function bindEvents() {
+            console.log('bindEvents called');
+            
+            // 自动生成数据验证按钮
+            const btnAutoGenerate = document.getElementById('btnAutoGenerate');
+            if (btnAutoGenerate) {
+                btnAutoGenerate.addEventListener('click', runAutoGenerateAnalysis);
+                console.log('btnAutoGenerate event bound');
+            } else {
+                console.error('btnAutoGenerate not found');
+            }
+            
+            // 学生购物验证按钮
+            const btnStudentShopping = document.getElementById('btnStudentShopping');
+            if (btnStudentShopping) {
+                btnStudentShopping.addEventListener('click', initStudentShopping);
+                console.log('btnStudentShopping event bound');
+            } else {
+                console.error('btnStudentShopping not found');
+            }
+            
+            // 绑定购物按钮事件（这些按钮初始是隐藏的，在initShoppingArea中启用）
+            const btnAddAll = document.getElementById('btnAddAll');
+            if (btnAddAll) {
+                btnAddAll.addEventListener('click', addAllProducts);
+            }
+            const btnClearCart = document.getElementById('btnClearCart');
+            if (btnClearCart) {
+                btnClearCart.addEventListener('click', clearCart);
+            }
+            const btnCheckout = document.getElementById('btnCheckout');
+            if (btnCheckout) {
+                btnCheckout.addEventListener('click', checkout);
+            }
+        }
+        
+        // 隐藏加载遮罩，显示页面
+        let hasHiddenOverlay = false;
+        function hideLoadingOverlay() {
+            if (hasHiddenOverlay) return;
+            hasHiddenOverlay = true;
+            
+            // 隐藏加载遮罩
+            const overlay = document.getElementById('loadingOverlay');
+            if (overlay) {
+                overlay.classList.add('hidden');
+                // 动画完成后移除遮罩元素
+                setTimeout(function() {
+                    overlay.remove();
+                }, 400);
+            }
+            
+            // 同时显示页面内容
+            const pageContent = document.getElementById('pageContent');
+            if (pageContent) {
+                setTimeout(function() {
+                    pageContent.classList.add('visible');
+                }, 50);
+            }
+        }
+        
+        // 多种方式确保隐藏遮罩
+        document.addEventListener('DOMContentLoaded', function() {
+            // 绑定事件
+            bindEvents();
+            
+            // 延迟200ms隐藏遮罩，确保所有资源加载完成
+            setTimeout(hideLoadingOverlay, 200);
+        });
+        
+        window.addEventListener('load', function() {
+            // 确保隐藏遮罩
+            hideLoadingOverlay();
+        });
+        
+        // 确保即使有错误也能隐藏遮罩
+        setTimeout(hideLoadingOverlay, 1000);
+    </script>
+</body>
+</html>

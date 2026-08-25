@@ -1,0 +1,2287 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据预处理 - 提取核心数据</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            -webkit-box-sizing: border-box;
+            -moz-box-sizing: border-box;
+            box-sizing: border-box;
+            font-family: 'Comic Sans MS', 'Arial Rounded MT Bold', 'Segoe UI', 'Microsoft YaHei', sans-serif;
+        }
+        
+        body {
+            background-color: #f0f9ff;
+            background-image: url('data:image/svg+xml;utf8,<svg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg"><path d="M15,15 L45,15 L45,45 L15,45 Z" fill="none" stroke="%23a2d9ff" stroke-width="1.5" stroke-dasharray="4,4"/></svg>');
+            min-height: 100vh;
+            padding: 15px;
+            color: #333;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.25);
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .header h1 {
+            font-size: 2.2rem;
+            margin-bottom: 8px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        
+        .header p {
+            font-size: 1rem;
+            max-width: 700px;
+            margin: 0 auto;
+            line-height: 1.5;
+        }
+        
+        .back-btn {
+            position: absolute;
+            left: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            background-color: rgba(255,255,255,0.2);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            padding: 10px 20px;
+            font-size: 1rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+            text-decoration: none;
+        }
+        
+        .back-btn:hover {
+            background-color: rgba(255,255,255,0.3);
+            transform: translateY(-50%) scale(1.05);
+        }
+        
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            max-width: 1500px;
+            margin: 0 auto;
+        }
+        
+        .panel {
+            flex: 1;
+            min-width: 400px;
+            background-color: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.07);
+            border: 4px solid #667eea;
+            position: relative;
+        }
+        
+        .panel-title {
+            font-size: 1.5rem;
+            color: #667eea;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 3px dashed #667eea;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .panel-title i {
+            color: #764ba2;
+        }
+        
+        /* 学习阶段指示器 */
+        .learning-phase {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 25px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 12px;
+            border: 2px solid #e9ecef;
+        }
+        
+        .phase-item {
+            text-align: center;
+            flex: 1;
+            padding: 15px;
+            border-radius: 10px;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        
+        .phase-item.active {
+            background-color: #667eea;
+            color: white;
+            transform: scale(1.05);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .phase-item.completed {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        
+        .phase-item.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .phase-item i {
+            font-size: 1.8rem;
+            margin-bottom: 8px;
+            display: block;
+        }
+        
+        .phase-item span {
+            font-size: 0.95rem;
+            font-weight: bold;
+        }
+        
+        /* 小票展示区域 */
+        .receipt-gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .receipt-card {
+            background-color: #fffef5;
+            border: 2px solid #d4a574;
+            border-radius: 12px;
+            padding: 20px;
+            font-family: 'Courier New', monospace;
+            position: relative;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        
+        .receipt-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+        }
+        
+        .receipt-card.selected {
+            border-color: #667eea;
+            background-color: #f0f0ff;
+            box-shadow: 0 0 20px rgba(102, 126, 234, 0.3);
+        }
+        
+        .receipt-header {
+            text-align: center;
+            border-bottom: 1px dashed #d4a574;
+            padding-bottom: 12px;
+            margin-bottom: 12px;
+        }
+        
+        .store-name {
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #8b4513;
+            margin-bottom: 5px;
+        }
+        
+        .receipt-date {
+            font-size: 0.85rem;
+            color: #666;
+        }
+        
+        .receipt-body {
+            margin-bottom: 12px;
+        }
+        
+        .receipt-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            border-bottom: 1px dotted #ddd;
+            font-size: 0.9rem;
+        }
+        
+        .item-name {
+            flex: 1;
+            color: #333;
+        }
+        
+        .item-qty {
+            width: 40px;
+            text-align: center;
+            color: #666;
+        }
+        
+        .item-price {
+            width: 70px;
+            text-align: right;
+            font-weight: bold;
+            color: #e74c3c;
+        }
+        
+        .receipt-footer {
+            border-top: 2px solid #d4a574;
+            padding-top: 10px;
+            margin-top: 10px;
+        }
+        
+        .receipt-total {
+            display: flex;
+            justify-content: space-between;
+            font-weight: bold;
+            font-size: 1.1rem;
+            color: #e74c3c;
+        }
+        
+        .receipt-number {
+            font-size: 0.85rem;
+            color: #666;
+            margin-top: 8px;
+            text-align: center;
+        }
+        
+        /* 数据选择区域 */
+        .data-selection-panel {
+            background-color: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .selection-title {
+            font-size: 1.2rem;
+            color: #073b4c;
+            margin-bottom: 15px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .data-options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        
+        .data-option {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 20px;
+            background-color: white;
+            border: 2px solid #ddd;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .data-option:hover {
+            border-color: #667eea;
+            background-color: #f0f0ff;
+        }
+        
+        .data-option.selected {
+            border-color: #667eea;
+            background-color: #667eea;
+            color: white;
+        }
+        
+        .data-option input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+        }
+        
+        .data-option-label {
+            font-weight: bold;
+            font-size: 1rem;
+        }
+        
+        .data-option-desc {
+            font-size: 0.85rem;
+            opacity: 0.8;
+        }
+        
+        .data-option-tag {
+            font-size: 0.7rem;
+            padding: 3px 8px;
+            border-radius: 10px;
+            margin-left: 8px;
+        }
+        
+        .data-option-tag.essential {
+            background-color: #06d6a0;
+            color: white;
+        }
+        
+        .data-option-tag.optional {
+            background-color: #ffeaa7;
+            color: #333;
+        }
+        
+        /* 分析问题区域 */
+        .thinking-section {
+            background-color: #fffacd;
+            border: 2px dashed #f39c12;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .thinking-section h3 {
+            color: #d68910;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .thinking-question {
+            background-color: white;
+            border-radius: 12px;
+            padding: 22px;
+            margin-bottom: 20px;
+            border-left: 4px solid #f39c12;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        }
+        
+        .thinking-question:last-child {
+            margin-bottom: 0;
+        }
+        
+        .thinking-question h4 {
+            color: #333;
+            margin-bottom: 16px;
+            font-size: 1.1rem;
+            line-height: 1.5;
+        }
+        
+        .thinking-question p {
+            color: #555;
+            font-size: 1rem;
+            line-height: 1.7;
+            margin-bottom: 12px;
+        }
+        
+        .thinking-question p:last-child {
+            margin-bottom: 0;
+        }
+        
+        .thinking-question .answer-box {
+            margin-top: 18px;
+            padding: 18px;
+            background-color: #f8f9fa;
+            border-radius: 10px;
+            border: 2px dashed #ddd;
+            min-height: 100px;
+            font-size: 0.95rem;
+            color: #333;
+            line-height: 1.6;
+        }
+        
+        /* 控制按钮 */
+        .control-panel {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        
+        .btn {
+            padding: 14px 28px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.3s;
+            text-decoration: none;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-primary:hover:not(:disabled) {
+            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, #06d6a0 0%, #118ab2 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(6, 214, 160, 0.4);
+        }
+        
+        .btn-success:hover:not(:disabled) {
+            background: linear-gradient(135deg, #118ab2 0%, #06d6a0 100%);
+        }
+        
+        .btn-warning {
+            background: linear-gradient(135deg, #ffd166 0%, #f7931e 100%);
+            color: #333;
+            box-shadow: 0 4px 15px rgba(255, 209, 102, 0.4);
+        }
+        
+        .btn-warning:hover:not(:disabled) {
+            background: linear-gradient(135deg, #f7931e 0%, #ffd166 100%);
+        }
+        
+        .btn-reset {
+            background: linear-gradient(135deg, #ff9a8b 0%, #ff6a88 55%, #ff99ac 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(255, 105, 135, 0.4);
+        }
+        
+        .btn-reset:hover:not(:disabled) {
+            background: linear-gradient(135deg, #ff6a88 0%, #ff9a8b 100%);
+        }
+        
+        /* 结果展示 */
+        .result-panel {
+            background-color: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 20px;
+            border: 2px dashed #ddd;
+        }
+        
+        .result-title {
+            font-size: 1.3rem;
+            color: #073b4c;
+            margin-bottom: 15px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .extracted-data {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .data-chip {
+            background-color: white;
+            border: 2px solid #667eea;
+            border-radius: 25px;
+            padding: 10px 18px;
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.3s;
+        }
+        
+        .data-chip:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+        
+        .data-chip.selected-data {
+            background-color: #667eea;
+            color: white;
+        }
+        
+        .array-display {
+            background-color: #2d2d2d;
+            border-radius: 12px;
+            padding: 15px 20px;
+            margin-top: 10px;
+            font-family: 'Courier New', monospace;
+            color: #a2d2ff;
+            font-size: 0.95rem;
+            overflow-x: auto;
+        }
+        
+        .array-display-container {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .array-label {
+            color: #ffd166;
+            margin-bottom: 10px;
+            font-size: 1.1rem;
+        }
+        
+        .array-content {
+            color: #06d6a0;
+            word-wrap: break-word;
+        }
+        
+        /* 动画区域 */
+        .animation-area {
+            background-color: #fff;
+            border: 3px solid #667eea;
+            border-radius: 12px;
+            padding: 25px;
+            margin-top: 20px;
+            min-height: 120px;
+        }
+        
+        .animation-text {
+            font-size: 1.1rem;
+            color: #073b4c;
+            text-align: center;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        
+        .progress-bar-container {
+            width: 100%;
+            height: 25px;
+            background-color: #e0e0e0;
+            border-radius: 12px;
+            overflow: hidden;
+            margin-top: 15px;
+            display: none;
+        }
+        
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            width: 0%;
+            transition: width 0.5s;
+            border-radius: 12px;
+        }
+        
+        /* 提示框 */
+        .hint-box {
+            background-color: #fffacd;
+            border: 2px dashed #f39c12;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        
+        .hint-box h4 {
+            color: #d68910;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .hint-box p {
+            color: #666;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            margin-bottom: 8px;
+        }
+        
+        .hint-box ul {
+            margin-left: 20px;
+            color: #666;
+            font-size: 0.95rem;
+        }
+        
+        .hint-box li {
+            margin-bottom: 5px;
+        }
+        
+        /* 学生完成面板 */
+        .student-complete-panel {
+            margin-top: 25px;
+            padding: 20px;
+            background-color: #e8f5ff;
+            border-radius: 12px;
+            border: 3px solid #667eea;
+            text-align: center;
+        }
+        
+        .student-complete-panel h4 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+        }
+        
+        .student-complete-panel p {
+            color: #666;
+            margin-bottom: 15px;
+            font-size: 0.95rem;
+        }
+        
+        /* 高亮样式 - 数据类型标签 */
+        .highlight-流水号, .highlight-商品号, .highlight-价格, .highlight-数量 {
+            display: inline-block;
+            background-color: #a2d2ff;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-weight: bold;
+            border: 2px solid #118ab2;
+            font-size: 0.9rem;
+            margin-right: 8px;
+            margin-bottom: 8px;
+            white-space: nowrap;
+        }
+        
+        .highlight-流水号 {
+            background-color: #a2d2ff;
+            border-color: #118ab2;
+            color: #0d47a1;
+        }
+        
+        .highlight-商品号 {
+            background-color: #ffafcc;
+            border-color: #ff6b6b;
+            color: #c2185b;
+        }
+        
+        .highlight-价格 {
+            background-color: #ffeaa7;
+            border-color: #fdcb6e;
+            color: #8d6e63;
+        }
+        
+        .highlight-数量 {
+            background-color: #81ecec;
+            border-color: #00cec9;
+            color: #01579b;
+        }
+        
+        /* 商品选择样式 */
+        .product-selection {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 15px;
+        }
+        
+        .product-option {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 18px;
+            background-color: white;
+            border: 2px solid #ddd;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 0.95rem;
+        }
+        
+        .product-option:hover {
+            border-color: #667eea;
+            background-color: #f0f0ff;
+        }
+        
+        .product-option.selected {
+            border-color: #667eea;
+            background-color: #667eea;
+            color: white;
+        }
+        
+        .product-option input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+        
+        .btn-sm {
+            padding: 10px 20px;
+            font-size: 0.95rem;
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 900px) {
+            .container {
+                flex-direction: column;
+            }
+            .panel {
+                min-width: 100%;
+            }
+            .control-panel {
+                flex-direction: column;
+            }
+            .btn {
+                width: 100%;
+                justify-content: center;
+            }
+            .learning-phase {
+                flex-direction: column;
+                gap: 10px;
+            }
+            .phase-item {
+                flex-direction: row;
+                justify-content: flex-start;
+                gap: 15px;
+            }
+            .phase-item i {
+                display: inline-block;
+                margin-bottom: 0;
+            }
+            .receipt-gallery {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1><i class="fas fa-magic"></i> 实验导入：情境驱动课堂，引导样本初探</h1>
+        <p>从购物小票中提取核心数据，为商品关联分析做准备</p>
+    </div>
+    
+    <div class="container">
+        <!-- 左侧面板：学习流程和小票展示 -->
+        <div class="panel" style="flex: 1.3;">
+            <div class="panel-title">
+                <i class="fas fa-book-open"></i>
+                学习流程
+            </div>
+            
+            <!-- 学习阶段指示器 -->
+            <div class="learning-phase" id="learningPhase">
+                <div class="phase-item active" id="phase1">
+                    <i class="fas fa-eye"></i>
+                    <span>观察小票</span>
+                </div>
+                <div class="phase-item disabled" id="phase2">
+                    <i class="fas fa-lightbulb"></i>
+                    <span>思考分析</span>
+                </div>
+                <div class="phase-item disabled" id="phase3">
+                    <i class="fas fa-check-square"></i>
+                    <span>选择数据</span>
+                </div>
+                <div class="phase-item disabled" id="phase4">
+                    <i class="fas fa-cogs"></i>
+                    <span>提取处理</span>
+                </div>
+            </div>
+            
+            <!-- 步骤1：观察小票 - 渐进式展示 -->
+            <div id="step1" style="display: block;">
+                <h3 style="color: #667eea; margin: 20px 0 15px 0; display: flex; align-items: center; gap: 8px;">
+                    <i class="fas fa-image"></i> 超市购物小票展示
+                    <span id="receiptCountBadge" class="badge" style="margin-left: auto; background: #06d6a0; color: white; padding: 4px 12px; border-radius: 20px; font-size: 0.9rem;">
+                        已展示：<span id="currentCount">2</span> / <span id="totalCount">10</span> 张
+                    </span>
+                </h3>
+                
+                <div class="thinking-section">
+                    <h3><i class="fas fa-question-circle"></i> 思考时间</h3>
+                    <div class="thinking-question" id="thinkingQ1">
+                        <h4>❓ 问题1：从这 <span id="countRef">2</span> 张小票中，你能看出哪些商品经常一起被购买吗？</h4>
+                        <p>手工分析一下，看看哪些商品在同一笔交易中出现的次数最多？</p>
+                        <div class="answer-box" style="min-height: 80px;">
+                            <p><strong>提示：</strong>流水号相同的小票表示同一笔交易。<br>
+                            例如：流水号 b01 中购买了百事可乐、香飘飘奶茶、妙脆角、原味冰红茶<br>
+                            流水号 b02 中购买了伊利舒化奶、妙脆角、百事可乐<br>
+                            <br>
+                            <span id="manualAnalysisTip">从这2张小票来看，<strong>百事可乐</strong>和<strong>妙脆角</strong>都出现了2次！</span>
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <!-- 学生选择区域 -->
+                    <div id="studentSelectionArea" style="display: block;">
+                        <div class="thinking-question">
+                            <h4>✏️ 请你选择：你认为哪两种商品经常一起被购买？</h4>
+                            <p>从下面的商品中选择你认为关联次数最多的两种商品：</p>
+                            <div class="product-selection" id="productSelection">
+                                <label class="product-option">
+                                    <input type="checkbox" name="product" value="百事可乐">
+                                    <span>百事可乐</span>
+                                </label>
+                                <label class="product-option">
+                                    <input type="checkbox" name="product" value="香飘飘奶茶">
+                                    <span>香飘飘奶茶</span>
+                                </label>
+                                <label class="product-option">
+                                    <input type="checkbox" name="product" value="妙脆角">
+                                    <span>妙脆角</span>
+                                </label>
+                                <label class="product-option">
+                                    <input type="checkbox" name="product" value="原味冰红茶">
+                                    <span>原味冰红茶</span>
+                                </label>
+                                <label class="product-option">
+                                    <input type="checkbox" name="product" value="伊利舒化奶">
+                                    <span>伊利舒化奶</span>
+                                </label>
+                            </div>
+                            <div id="selectionFeedback" style="margin-top: 15px; display: none;">
+                                <p id="feedbackText" style="padding: 10px; border-radius: 8px;"></p>
+                            </div>
+                            <button class="btn btn-primary btn-sm" id="checkAnswerBtn" style="margin-top: 10px;">
+                                <i class="fas fa-check"></i> 确认我的选择
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="thinking-question" id="thinkingQ2" style="display: none;">
+                        <h4>😅 问题2：数据变多了，手工分析还容易吗？</h4>
+                        <p>现在有更多的小票了，你还能快速找出关联次数最多的商品吗？</p>
+                        <div class="answer-box" style="min-height: 60px;">
+                            <p><strong>思考：</strong>如果超市一天有1000笔交易，10000张小票，手工分析还可行吗？</p>
+                        </div>
+                    </div>
+                    <div class="thinking-question" id="thinkingQ3" style="display: none;">
+                        <h4>💡 问题3：我们需要什么工具来解决这个问题？</h4>
+                        <p>当数据量很大时，手工分析变得非常困难，这时候我们需要借助计算机程序和算法来帮助我们！</p>
+                        <div class="answer-box" style="min-height: 60px;">
+                            <p><strong>结论：</strong>我们需要编写程序来自动分析商品之间的关联关系。但在此之前，我们需要先从原始数据中提取出有用的信息！</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="receipt-gallery" id="receiptGallery">
+                    <!-- 小票1 -->
+                    <div class="receipt-card" id="receipt1">
+                        <div class="receipt-header">
+                            <div class="store-name">🏪 阳光超市</div>
+                            <div class="receipt-date">2024-01-15 14:30:25</div>
+                        </div>
+                        <div class="receipt-body">
+                            <div class="receipt-item">
+                                <span class="item-name">百事可乐</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥5.00</span>
+                            </div>
+                            <div class="receipt-item">
+                                <span class="item-name">香飘飘奶茶</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥6.00</span>
+                            </div>
+                            <div class="receipt-item">
+                                <span class="item-name">妙脆角</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥8.00</span>
+                            </div>
+                            <div class="receipt-item">
+                                <span class="item-name">原味冰红茶</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥4.00</span>
+                            </div>
+                        </div>
+                        <div class="receipt-footer">
+                            <div class="receipt-total">
+                                <span>合计：</span>
+                                <span>¥23.00</span>
+                            </div>
+                            <div class="receipt-number">
+                                流水号：<span class="highlight-流水号">b01</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 小票2 -->
+                    <div class="receipt-card" id="receipt2">
+                        <div class="receipt-header">
+                            <div class="store-name">🏪 阳光超市</div>
+                            <div class="receipt-date">2024-01-15 15:42:10</div>
+                        </div>
+                        <div class="receipt-body">
+                            <div class="receipt-item">
+                                <span class="item-name">伊利舒化奶</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥12.00</span>
+                            </div>
+                            <div class="receipt-item">
+                                <span class="item-name">妙脆角</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥8.00</span>
+                            </div>
+                            <div class="receipt-item">
+                                <span class="item-name">百事可乐</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥5.00</span>
+                            </div>
+                        </div>
+                        <div class="receipt-footer">
+                            <div class="receipt-total">
+                                <span>合计：</span>
+                                <span>¥25.00</span>
+                            </div>
+                            <div class="receipt-number">
+                                流水号：<span class="highlight-流水号">b02</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 小票3 -->
+                    <div class="receipt-card" id="receipt3" style="display: none;">
+                        <div class="receipt-header">
+                            <div class="store-name">🏪 阳光超市</div>
+                            <div class="receipt-date">2024-01-15 16:20:33</div>
+                        </div>
+                        <div class="receipt-body">
+                            <div class="receipt-item">
+                                <span class="item-name">妙脆角</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥8.00</span>
+                            </div>
+                            <div class="receipt-item">
+                                <span class="item-name">伊利舒化奶</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥12.00</span>
+                            </div>
+                            <div class="receipt-item">
+                                <span class="item-name">百事可乐</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥5.00</span>
+                            </div>
+                            <div class="receipt-item">
+                                <span class="item-name">原味冰红茶</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥4.00</span>
+                            </div>
+                        </div>
+                        <div class="receipt-footer">
+                            <div class="receipt-total">
+                                <span>合计：</span>
+                                <span>¥29.00</span>
+                            </div>
+                            <div class="receipt-number">
+                                流水号：<span class="highlight-流水号">b03</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 小票4 -->
+                    <div class="receipt-card" id="receipt4" style="display: none;">
+                        <div class="receipt-header">
+                            <div class="store-name">🏪 阳光超市</div>
+                            <div class="receipt-date">2024-01-15 17:15:48</div>
+                        </div>
+                        <div class="receipt-body">
+                            <div class="receipt-item">
+                                <span class="item-name">伊利舒化奶</span>
+                                <span class="item-qty">x2</span>
+                                <span class="item-price">¥24.00</span>
+                            </div>
+                            <div class="receipt-item">
+                                <span class="item-name">原味冰红茶</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥4.00</span>
+                            </div>
+                            <div class="receipt-item">
+                                <span class="item-name">妙脆角</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥8.00</span>
+                            </div>
+                        </div>
+                        <div class="receipt-footer">
+                            <div class="receipt-total">
+                                <span>合计：</span>
+                                <span>¥36.00</span>
+                            </div>
+                            <div class="receipt-number">
+                                流水号：<span class="highlight-流水号">b04</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 小票5 -->
+                    <div class="receipt-card" id="receipt5" style="display: none;">
+                        <div class="receipt-header">
+                            <div class="store-name">🏪 阳光超市</div>
+                            <div class="receipt-date">2024-01-15 18:30:12</div>
+                        </div>
+                        <div class="receipt-body">
+                            <div class="receipt-item">
+                                <span class="item-name">伊利舒化奶</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥12.00</span>
+                            </div>
+                            <div class="receipt-item">
+                                <span class="item-name">百事可乐</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥5.00</span>
+                            </div>
+                            <div class="receipt-item">
+                                <span class="item-name">香飘飘奶茶</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥6.00</span>
+                            </div>
+                            <div class="receipt-item">
+                                <span class="item-name">妙脆角</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥8.00</span>
+                            </div>
+                        </div>
+                        <div class="receipt-footer">
+                            <div class="receipt-total">
+                                <span>合计：</span>
+                                <span>¥31.00</span>
+                            </div>
+                            <div class="receipt-number">
+                                流水号：<span class="highlight-流水号">b05</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 小票6 -->
+                    <div class="receipt-card" id="receipt6" style="display: none;">
+                        <div class="receipt-header">
+                            <div class="store-name">🏪 阳光超市</div>
+                            <div class="receipt-date">2024-01-16 09:15:20</div>
+                        </div>
+                        <div class="receipt-body">
+                            <div class="receipt-item">
+                                <span class="item-name">百事可乐</span>
+                                <span class="item-qty">x2</span>
+                                <span class="item-price">¥10.00</span>
+                            </div>
+                            <div class="receipt-item">
+                                <span class="item-name">香飘飘奶茶</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥6.00</span>
+                            </div>
+                        </div>
+                        <div class="receipt-footer">
+                            <div class="receipt-total">
+                                <span>合计：</span>
+                                <span>¥16.00</span>
+                            </div>
+                            <div class="receipt-number">
+                                流水号：<span class="highlight-流水号">b06</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 小票7 -->
+                    <div class="receipt-card" id="receipt7" style="display: none;">
+                        <div class="receipt-header">
+                            <div class="store-name">🏪 阳光超市</div>
+                            <div class="receipt-date">2024-01-16 10:30:45</div>
+                        </div>
+                        <div class="receipt-body">
+                            <div class="receipt-item">
+                                <span class="item-name">原味冰红茶</span>
+                                <span class="item-qty">x3</span>
+                                <span class="item-price">¥12.00</span>
+                            </div>
+                            <div class="receipt-item">
+                                <span class="item-name">妙脆角</span>
+                                <span class="item-qty">x2</span>
+                                <span class="item-price">¥16.00</span>
+                            </div>
+                            <div class="receipt-item">
+                                <span class="item-name">伊利舒化奶</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥12.00</span>
+                            </div>
+                        </div>
+                        <div class="receipt-footer">
+                            <div class="receipt-total">
+                                <span>合计：</span>
+                                <span>¥40.00</span>
+                            </div>
+                            <div class="receipt-number">
+                                流水号：<span class="highlight-流水号">b07</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 小票8 -->
+                    <div class="receipt-card" id="receipt8" style="display: none;">
+                        <div class="receipt-header">
+                            <div class="store-name">🏪 阳光超市</div>
+                            <div class="receipt-date">2024-01-16 11:22:18</div>
+                        </div>
+                        <div class="receipt-body">
+                            <div class="receipt-item">
+                                <span class="item-name">香飘飘奶茶</span>
+                                <span class="item-qty">x2</span>
+                                <span class="item-price">¥12.00</span>
+                            </div>
+                            <div class="receipt-item">
+                                <span class="item-name">百事可乐</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥5.00</span>
+                            </div>
+                            <div class="receipt-item">
+                                <span class="item-name">原味冰红茶</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥4.00</span>
+                            </div>
+                            <div class="receipt-item">
+                                <span class="item-name">妙脆角</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥8.00</span>
+                            </div>
+                        </div>
+                        <div class="receipt-footer">
+                            <div class="receipt-total">
+                                <span>合计：</span>
+                                <span>¥29.00</span>
+                            </div>
+                            <div class="receipt-number">
+                                流水号：<span class="highlight-流水号">b08</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 小票9 -->
+                    <div class="receipt-card" id="receipt9" style="display: none;">
+                        <div class="receipt-header">
+                            <div class="store-name">🏪 阳光超市</div>
+                            <div class="receipt-date">2024-01-16 14:05:33</div>
+                        </div>
+                        <div class="receipt-body">
+                            <div class="receipt-item">
+                                <span class="item-name">伊利舒化奶</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥12.00</span>
+                            </div>
+                            <div class="receipt-item">
+                                <span class="item-name">百事可乐</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥5.00</span>
+                            </div>
+                        </div>
+                        <div class="receipt-footer">
+                            <div class="receipt-total">
+                                <span>合计：</span>
+                                <span>¥17.00</span>
+                            </div>
+                            <div class="receipt-number">
+                                流水号：<span class="highlight-流水号">b09</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 小票10 -->
+                    <div class="receipt-card" id="receipt10" style="display: none;">
+                        <div class="receipt-header">
+                            <div class="store-name">🏪 阳光超市</div>
+                            <div class="receipt-date">2024-01-16 15:48:52</div>
+                        </div>
+                        <div class="receipt-body">
+                            <div class="receipt-item">
+                                <span class="item-name">妙脆角</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥8.00</span>
+                            </div>
+                            <div class="receipt-item">
+                                <span class="item-name">香飘飘奶茶</span>
+                                <span class="item-qty">x1</span>
+                                <span class="item-price">¥6.00</span>
+                            </div>
+                            <div class="receipt-item">
+                                <span class="item-name">原味冰红茶</span>
+                                <span class="item-qty">x2</span>
+                                <span class="item-price">¥8.00</span>
+                            </div>
+                        </div>
+                        <div class="receipt-footer">
+                            <div class="receipt-total">
+                                <span>合计：</span>
+                                <span>¥22.00</span>
+                            </div>
+                            <div class="receipt-number">
+                                流水号：<span class="highlight-流水号">b10</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="receiptHint" style="margin-bottom: 15px; padding: 15px; background-color: #e8f5ff; border-radius: 10px; border: 2px dashed #667eea;">
+                    <p style="color: #667eea; font-size: 0.95rem; display: flex; align-items: center; gap: 8px;">
+                        <i class="fas fa-info-circle"></i>
+                        <strong>提示：</strong>请先分析当前2张小票，选择你认为关联最紧密的商品对，完成后才能添加更多小票！
+                    </p>
+                </div>
+                
+                <div class="control-panel">
+                    <button class="btn btn-primary" id="addReceiptsBtn" onclick="addMoreReceipts()" disabled style="opacity: 0.6; cursor: not-allowed;">
+                        <i class="fas fa-plus-circle"></i> 添加更多小票
+                    </button>
+                    <button class="btn btn-warning" id="tooHardBtn" onclick="tooHard()" style="display: none;">
+                        <i class="fas fa-meh"></i> 太难了，选不出来
+                    </button>
+                    <button class="btn btn-success" id="toPhase2Btn" onclick="goToPhase2()" style="display: none;">
+                        <i class="fas fa-arrow-right"></i> 开始思考分析
+                    </button>
+                </div>
+            </div>
+            
+            <!-- 步骤2：思考分析 -->
+            <div id="step2" style="display: none;">
+                <h3 style="color: #667eea; margin: 20px 0 15px 0; display: flex; align-items: center; gap: 8px;">
+                    <i class="fas fa-lightbulb"></i> 关键数据分析
+                </h3>
+                
+                <div class="thinking-section">
+                    <h3><i class="fas fa-chart-line"></i> 数据分析思考</h3>
+                    
+                    <div class="thinking-question">
+                        <h4>💡 问题1：小票上都有哪些数据？</h4>
+                        <p>仔细观察我们刚才看到的10张小票，每张都包含以下类型的数据：</p>
+                        <ul>
+                            <li><strong><span class="highlight-流水号">流水号</span></strong>：唯一标识每笔交易（如 b01、b02、...、b10）</li>
+                            <li><strong><span class="highlight-商品号">商品名称/ID</span></strong>：购买的具体商品信息</li>
+                            <li><strong><span class="highlight-数量">数量</span></strong>：每种商品购买了多少件</li>
+                            <li><strong><span class="highlight-价格">价格</span></strong>：商品单价和交易总价</li>
+                            <li><strong>日期时间</strong>：交易发生的具体时间</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="thinking-question">
+                        <h4>🎯 问题2：今天的实验目标是什么？</h4>
+                        <p>我们今天的实验目标是：<strong>找出哪些商品经常被一起购买</strong>，以便超市可以优化商品摆放位置。</p>
+                    </div>
+                    
+                    <div class="thinking-question">
+                        <h4>🔍 问题3：为了实现这个目标，我们需要哪些数据？</h4>
+                        <div class="answer-box">
+                            <strong>想一想：</strong>要分析"哪些商品经常一起被购买"，我们需要知道：
+                            <br><br>
+                            ✅ <strong>流水号</strong>：用来标识哪几件商品是在<strong>同一笔交易</strong>中购买的<br>
+                            ✅ <strong>商品号/名称</strong>：用来标识具体是<strong>哪件商品</strong><br>
+                            <br>
+                            ❓ <strong>数量</strong>：对于分析商品关联来说，知道买了几件重要吗？<br>
+                            ❓ <strong>价格</strong>：商品多少钱对分析关联有影响吗？<br>
+                            ❓ <strong>时间</strong>：几点买的对分析关联重要吗？<br>
+                        </div>
+                    </div>
+                    
+                    <div class="thinking-question">
+                        <h4>💬 问题4：小组讨论时间</h4>
+                        <p>和你的同学讨论一下：</p>
+                        <ul>
+                            <li>如果我们没有流水号，还能分析商品关联吗？为什么？</li>
+                            <li>如果只有流水号没有商品信息，能完成分析吗？</li>
+                            <li>你认为数量和价格这些信息在什么情况下会有用？</li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="hint-box">
+                    <h4><i class="fas fa-info-circle"></i> 知识小贴士</h4>
+                    <p>在数据分析中，<strong>数据预处理</strong>是非常重要的一步。它包括：</p>
+                    <ul>
+                        <li>📊 <strong>数据提取</strong>：从原始数据中筛选出有用的信息</li>
+                        <li>🧹 <strong>数据清洗</strong>：去除错误或无关的数据</li>
+                        <li>🔄 <strong>数据转换</strong>：将数据转换为适合分析的格式</li>
+                    </ul>
+                    <p>一个好的数据预处理过程可以大大提高后续分析的效率和准确性！</p>
+                </div>
+                
+                <div class="control-panel">
+                    <button class="btn btn-warning" onclick="goToPhase1()">
+                        <i class="fas fa-arrow-left"></i> 返回观察小票
+                    </button>
+                    <button class="btn btn-primary" id="toPhase3Btn" onclick="goToPhase3()">
+                        <i class="fas fa-arrow-right"></i> 开始选择要提取的数据
+                    </button>
+                </div>
+            </div>
+            
+            <!-- 步骤3：选择数据 -->
+            <div id="step3" style="display: none;">
+                <h3 style="color: #667eea; margin: 20px 0 15px 0; display: flex; align-items: center; gap: 8px;">
+                    <i class="fas fa-check-square"></i> 选择要提取的数据
+                </h3>
+                
+                <div class="thinking-section">
+                    <h3><i class="fas fa-mouse-pointer"></i> 动手实践</h3>
+                    <div class="thinking-question">
+                        <h4>✏️ 根据你的分析，请选择需要提取的数据</h4>
+                        <p>勾选你认为对"分析商品关联"有用的数据类型：</p>
+                    </div>
+                </div>
+                
+                <div class="data-selection-panel">
+                    <div class="selection-title">
+                        <i class="fas fa-list-check"></i>
+                        可用数据类型（点击选择）：
+                    </div>
+                    
+                    <div class="data-options" id="dataOptions">
+                        <label class="data-option" id="option-流水号">
+                            <input type="checkbox" name="data-select" value="流水号" checked>
+                            <span class="data-option-label">流水号</span>
+                            <span class="data-option-desc">标识交易</span>
+                            <span class="data-option-tag essential">核心数据</span>
+                        </label>
+                        
+                        <label class="data-option" id="option-商品号">
+                            <input type="checkbox" name="data-select" value="商品号" checked>
+                            <span class="data-option-label">商品号</span>
+                            <span class="data-option-desc">标识商品</span>
+                            <span class="data-option-tag essential">核心数据</span>
+                        </label>
+                        
+                        <label class="data-option" id="option-数量">
+                            <input type="checkbox" name="data-select" value="数量">
+                            <span class="data-option-label">数量</span>
+                            <span class="data-option-desc">购买数量</span>
+                            <span class="data-option-tag optional">可选数据</span>
+                        </label>
+                        
+                        <label class="data-option" id="option-价格">
+                            <input type="checkbox" name="data-select" value="价格">
+                            <span class="data-option-label">价格</span>
+                            <span class="data-option-desc">商品价格</span>
+                            <span class="data-option-tag optional">可选数据</span>
+                        </label>
+                        
+                        <label class="data-option" id="option-时间">
+                            <input type="checkbox" name="data-select" value="时间">
+                            <span class="data-option-label">时间</span>
+                            <span class="data-option-desc">交易时间</span>
+                            <span class="data-option-tag optional">可选数据</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <div id="selectionPreview" class="hint-box" style="display: none;">
+                    <h4><i class="fas fa-eye"></i> 你已选择的数据类型</h4>
+                    <div id="selectedPreviewList" style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;"></div>
+                </div>
+                
+                <div class="hint-box">
+                    <h4><i class="fas fa-lightbulb"></i> 💡 思考提示</h4>
+                    <p>对于分析"哪些商品经常一起购买"这个问题：</p>
+                    <ul>
+                        <li><strong>必需数据：</strong>流水号（知道哪些商品是一起买的）+ 商品号（知道是哪些商品）</li>
+                        <li><strong>可选数据：</strong>数量、价格、时间（这些对关联分析不是必需的，但可能在其他分析中有用）</li>
+                    </ul>
+                    <p>尝试选择不同的组合，看看提取结果有什么不同！</p>
+                </div>
+                
+                <div class="thinking-section">
+                    <h3><i class="fas fa-brain"></i> 深入思考</h3>
+                    <div class="thinking-question">
+                        <h4>💭 想一想：如何存储这些数据？</h4>
+                        <p>我们已经知道需要提取流水号和商品号，但这些数据应该如何组织和存储呢？</p>
+                        <div class="answer-box">
+                            <p><strong>思考方向：</strong></p>
+                            <ul>
+                                <li>如果把所有数据都存成两个独立的列表，怎么知道哪个商品属于哪笔交易？</li>
+                                <li>有没有一种数据结构可以直接表示"流水号"和"商品列表"的对应关系？</li>
+                                <li>在编程中，<strong>字典（Dictionary）</strong>就是一种非常适合这种场景的数据结构！</li>
+                            </ul>
+                            <p style="margin-top: 10px;"><strong>💡 提示：</strong>我们可以用<strong>流水号作为键（Key）</strong>，用<strong>该交易中的商品号列表作为值（Value）</strong>，这样就能清晰地表示每笔交易包含哪些商品！</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="control-panel">
+                    <button class="btn btn-warning" onclick="goToPhase2()">
+                        <i class="fas fa-arrow-left"></i> 返回分析
+                    </button>
+                    <button class="btn btn-success" id="extractBtn" onclick="startExtraction()">
+                        <i class="fas fa-magic"></i> 开始提取数据
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 右侧面板：结果展示 -->
+        <div class="panel" style="flex: 1;">
+            <div class="panel-title">
+                <i class="fas fa-database"></i>
+                提取结果
+            </div>
+            
+            <div id="waitingMessage" style="text-align: center; padding: 60px 20px; color: #999;">
+                <i class="fas fa-hourglass-half" style="font-size: 4rem; margin-bottom: 20px; opacity: 0.5;"></i>
+                <p style="font-size: 1.1rem;">请按照左侧流程逐步完成</p>
+                <p style="font-size: 0.9rem; margin-top: 10px; color: #666;">
+                    1. 观察小票 → 2. 思考分析 → 3. 选择数据 → 4. 提取结果
+                </p>
+            </div>
+            
+            <div id="resultPanel" style="display: none;">
+                <div class="result-title">
+                    <i class="fas fa-check-circle"></i>
+                    数据提取完成！
+                </div>
+                
+                <div style="margin-bottom: 20px;">
+                    <h4 style="color: #667eea; margin-bottom: 10px;">
+                        <i class="fas fa-filter"></i> 你选择提取的数据类型：
+                    </h4>
+                    <div class="extracted-data" id="selectedTypes"></div>
+                </div>
+                
+                <div style="margin-bottom: 20px;">
+                    <h4 style="color: #667eea; margin-bottom: 10px;">
+                        <i class="fas fa-table"></i> 提取的数据片段：
+                    </h4>
+                    <div class="extracted-data" id="extractedData"></div>
+                </div>
+                
+                <div style="margin-bottom: 20px;">
+                    <h4 style="color: #667eea; margin-bottom: 10px;">
+                        <i class="fas fa-code"></i> 生成的数据结构：
+                    </h4>
+                    <div id="arrayContainer" class="array-display-container"></div>
+                </div>
+                
+                <div style="margin-bottom: 20px; padding: 20px; background: linear-gradient(135deg, #e8f5e9 0%, #f1f8e9 100%); border-radius: 12px; border: 3px solid #27ae60; box-shadow: 0 4px 15px rgba(39, 174, 96, 0.15);">
+                    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px;">
+                        <div style="background-color: #27ae60; color: white; padding: 12px; border-radius: 10px;">
+                            <i class="fas fa-database" style="font-size: 1.5rem;"></i>
+                        </div>
+                        <div>
+                            <h4 style="color: #1e8449; margin-bottom: 3px; font-size: 1.25rem;">
+                                ⚡ 核心数据结构：交易字典
+                            </h4>
+                            <p style="font-size: 0.9rem; color: #7f8c8d;">流水号 → 商品列表（后续分析的基础！）</p>
+                        </div>
+                    </div>
+                    
+                    <div id="transactionDict" class="dict-display-container">
+                        <div style="font-family: 'Courier New', monospace; font-size: 1rem; background-color: #ffffff; padding: 20px; border-radius: 10px; border: 2px solid #27ae60; line-height: 1.8; box-shadow: inset 0 2px 5px rgba(0,0,0,0.05);">
+                            <span style="color: #2c3e50; font-weight: bold;">{</span><br>
+                            <div id="dictContent" style="padding-left: 25px;">
+                                <!-- 字典内容将通过JavaScript动态生成 -->
+                            </div>
+                            <span style="color: #2c3e50; font-weight: bold;">}</span>
+                        </div>
+                    </div>
+                    
+                    <div style="margin-top: 15px; padding: 15px; background-color: rgba(39, 174, 96, 0.1); border-radius: 8px;">
+                        <div style="display: flex; align-items: flex-start; gap: 10px;">
+                            <i class="fas fa-star" style="color: #f39c12; font-size: 1.2rem; margin-top: 2px;"></i>
+                            <div>
+                                <p style="font-weight: bold; color: #1e8449; margin-bottom: 5px;">💡 这是我们后续分析的核心数据结构！</p>
+                                <p style="font-size: 0.9rem; color: #5d6d7e; line-height: 1.6;">
+                                    这个<strong style="color: #27ae60;">字典（Dictionary）</strong>以<strong style="color: #e74c3c;">流水号为键（Key）</strong>，对应的<strong style="color: #3498db;">商品号列表为值（Value）</strong>。
+                                    这样的数据结构能够清晰地表示"每笔交易包含哪些商品"，是进行商品关联分析的基础！
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="hint-box" style="margin-top: 20px;">
+                    <h4><i class="fas fa-info-circle"></i> 提取结果说明</h4>
+                    <p>根据你的选择，我们从10张小票中提取了以下数据：</p>
+                    <ul>
+                        <li><strong>流水号</strong>：标识每笔交易，用于判断哪些商品是一起购买的</li>
+                        <li><strong>商品号</strong>：标识具体商品，用于分析商品之间的关联</li>
+                        <li><strong>数量</strong>：每种商品购买的数量</li>
+                        <li><strong>价格</strong>：商品的单价</li>
+                    </ul>
+                    <p>这些数据将用于后续的商品关联分析！</p>
+                </div>
+                
+                <div class="animation-area" id="resultAnimation">
+                    <div class="animation-text">
+                        <i class="fas fa-thumbs-up"></i> 
+                        数据预处理成功！提取了 <span id="resultTotalCount">0</span> 条记录。
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 完成任务跳转按钮区域 -->
+            <div id="completeTaskArea" style="display:none; margin-top: 20px; padding: 15px; background-color: #e8f5e9; border-radius: 10px; border: 2px solid #4caf50; text-align: center;">
+                <h4 style="margin:0 0 8px 0; color: #2e7d32;"><i class="fas fa-arrow-right"></i> 继续下一个任务</h4>
+                <p style="margin:0 0 8px 0; font-size:0.9rem; color: #388e3c;">已完成数据预处理！点击下方按钮跳转到下一个环节</p>
+                <div style="display: flex; gap: 10px; justify-content: center; align-items: center;">
+                    <button onclick="completeTaskFromArea()" style="background: #4caf50; color: white; border: none; padding: 10px 20px; border-radius: 5px; font-size: 0.95rem; font-weight: bold; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.2);">
+                        <i class="fas fa-check-circle"></i> 我已完成此任务，跳转到下一个环节
+                    </button>
+                    <button onclick="showDesignIntent()" style="background: #2196f3; color: white; border: none; padding: 10px 15px; border-radius: 5px; font-size: 0.9rem; font-weight: bold; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.2);">
+                        <i class="fas fa-lightbulb"></i> 设计意图
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // ========== 浏览器兼容性Polyfill ==========
+        if (!window.localStorage) {
+            window.localStorage = {
+                data: {},
+                getItem: function(key) { return this.data[key] || null; },
+                setItem: function(key, value) { this.data[key] = value; },
+                removeItem: function(key) { delete this.data[key]; },
+                clear: function() { this.data = {}; }
+            };
+        }
+        if (!window.sessionStorage) {
+            window.sessionStorage = {
+                data: {},
+                getItem: function(key) { return this.data[key] || null; },
+                setItem: function(key, value) { this.data[key] = value; },
+                removeItem: function(key) { delete this.data[key]; },
+                clear: function() { this.data = {}; }
+            };
+        }
+        if (!navigator.clipboard) {
+            navigator.clipboard = {
+                writeText: function(text) {
+                    return new Promise(function(resolve, reject) {
+                        var textarea = document.createElement('textarea');
+                        textarea.value = text;
+                        textarea.style.position = 'fixed';
+                        textarea.style.opacity = '0';
+                        document.body.appendChild(textarea);
+                        textarea.select();
+                        try { document.execCommand('copy'); resolve(); } catch(e) { reject(e); }
+                        finally { document.body.removeChild(textarea); }
+                    });
+                }
+            };
+        }
+        if (!NodeList.prototype.forEach) {
+            NodeList.prototype.forEach = Array.prototype.forEach;
+        }
+        
+        // 购物小票原始数据
+        const receiptData = [
+            { receiptId: 'b01', date: '2024-01-15 14:30:25', items: [
+                { id: 1, name: '百事可乐', qty: 1, price: 5.00 },
+                { id: 2, name: '香飘飘奶茶', qty: 1, price: 6.00 },
+                { id: 4, name: '妙脆角', qty: 1, price: 8.00 },
+                { id: 3, name: '原味冰红茶', qty: 1, price: 4.00 }
+            ]},
+            { receiptId: 'b02', date: '2024-01-15 15:42:10', items: [
+                { id: 5, name: '伊利舒化奶', qty: 1, price: 12.00 },
+                { id: 4, name: '妙脆角', qty: 1, price: 8.00 },
+                { id: 1, name: '百事可乐', qty: 1, price: 5.00 }
+            ]},
+            { receiptId: 'b03', date: '2024-01-15 16:20:33', items: [
+                { id: 4, name: '妙脆角', qty: 1, price: 8.00 },
+                { id: 5, name: '伊利舒化奶', qty: 1, price: 12.00 },
+                { id: 1, name: '百事可乐', qty: 1, price: 5.00 },
+                { id: 3, name: '原味冰红茶', qty: 1, price: 4.00 }
+            ]},
+            { receiptId: 'b04', date: '2024-01-15 17:15:48', items: [
+                { id: 5, name: '伊利舒化奶', qty: 2, price: 24.00 },
+                { id: 3, name: '原味冰红茶', qty: 1, price: 4.00 },
+                { id: 4, name: '妙脆角', qty: 1, price: 8.00 }
+            ]},
+            { receiptId: 'b05', date: '2024-01-15 18:30:12', items: [
+                { id: 5, name: '伊利舒化奶', qty: 1, price: 12.00 },
+                { id: 1, name: '百事可乐', qty: 1, price: 5.00 },
+                { id: 2, name: '香飘飘奶茶', qty: 1, price: 6.00 },
+                { id: 4, name: '妙脆角', qty: 1, price: 8.00 }
+            ]},
+            { receiptId: 'b06', date: '2024-01-16 09:15:20', items: [
+                { id: 1, name: '百事可乐', qty: 2, price: 10.00 },
+                { id: 2, name: '香飘飘奶茶', qty: 1, price: 6.00 }
+            ]},
+            { receiptId: 'b07', date: '2024-01-16 10:30:45', items: [
+                { id: 3, name: '原味冰红茶', qty: 3, price: 12.00 },
+                { id: 4, name: '妙脆角', qty: 2, price: 16.00 },
+                { id: 5, name: '伊利舒化奶', qty: 1, price: 12.00 }
+            ]},
+            { receiptId: 'b08', date: '2024-01-16 11:22:18', items: [
+                { id: 2, name: '香飘飘奶茶', qty: 2, price: 12.00 },
+                { id: 1, name: '百事可乐', qty: 1, price: 5.00 },
+                { id: 3, name: '原味冰红茶', qty: 1, price: 4.00 },
+                { id: 4, name: '妙脆角', qty: 1, price: 8.00 }
+            ]},
+            { receiptId: 'b09', date: '2024-01-16 14:05:33', items: [
+                { id: 5, name: '伊利舒化奶', qty: 1, price: 12.00 },
+                { id: 1, name: '百事可乐', qty: 1, price: 5.00 }
+            ]},
+            { receiptId: 'b10', date: '2024-01-16 15:48:52', items: [
+                { id: 4, name: '妙脆角', qty: 1, price: 8.00 },
+                { id: 2, name: '香飘飘奶茶', qty: 1, price: 6.00 },
+                { id: 3, name: '原味冰红茶', qty: 2, price: 8.00 }
+            ]}
+        ];
+        
+        let currentPhase = 1;
+        let selectedDataTypes = ['流水号', '商品号'];
+        let extractedA = [];
+        let extractedB = [];
+        let currentReceiptCount = 2; // 当前展示的小票数量
+        let extractionComplete = false;
+        let checkButtonClicked = false; // 跟踪确认按钮是否被点击过
+        
+        // 添加更多小票（渐进式展示）
+        function addMoreReceipts() {
+            // 每次增加2张小票
+            const increment = currentReceiptCount < 4 ? 1 : 2;
+            const nextCount = Math.min(currentReceiptCount + increment, 10);
+            
+            // 显示新增的小票
+            for (let i = currentReceiptCount + 1; i <= nextCount; i++) {
+                const receipt = document.getElementById('receipt' + i);
+                if (receipt) {
+                    receipt.style.display = 'block';
+                }
+            }
+            
+            currentReceiptCount = nextCount;
+            
+            // 更新计数器显示
+            document.getElementById('currentCount').textContent = currentReceiptCount;
+            document.getElementById('countRef').textContent = currentReceiptCount;
+            
+            // 更新思考问题
+            updateThinkingQuestions();
+            
+            // 重置确认按钮状态（允许重新选择）
+            resetCheckButton();
+            
+            // 如果已经展示了所有小票，切换按钮
+            if (currentReceiptCount >= 10) {
+                document.getElementById('addReceiptsBtn').style.display = 'none';
+                document.getElementById('toPhase2Btn').style.display = 'block';
+            }
+        }
+        
+        // 重置确认按钮
+        function resetCheckButton() {
+            const checkBtn = document.getElementById('checkAnswerBtn');
+            const feedback = document.getElementById('selectionFeedback');
+            const checkboxes = document.querySelectorAll('input[name="product"]');
+            const addBtn = document.getElementById('addReceiptsBtn');
+            const hintDiv = document.getElementById('receiptHint');
+            
+            // 重置点击状态
+            checkButtonClicked = false;
+            
+            // 启用确认按钮
+            checkBtn.disabled = false;
+            checkBtn.style.opacity = '1';
+            checkBtn.style.cursor = 'pointer';
+            checkBtn.innerHTML = '<i class="fas fa-check"></i> 确认我的选择';
+            
+            // 隐藏反馈
+            feedback.style.display = 'none';
+            
+            // 取消所有选择
+            checkboxes.forEach(cb => cb.checked = false);
+            
+            // 禁用"添加更多小票"按钮，需要重新答题才能启用
+            if (addBtn && currentReceiptCount < 10) {
+                addBtn.disabled = true;
+                addBtn.style.opacity = '0.6';
+                addBtn.style.cursor = 'not-allowed';
+            }
+            
+            // 更新提示文字
+            if (hintDiv && currentReceiptCount < 10) {
+                hintDiv.innerHTML = '<p style="color: #667eea; font-size: 0.95rem; display: flex; align-items: center; gap: 8px;"><i class="fas fa-info-circle"></i><strong>提示：</strong>请先分析当前' + currentReceiptCount + '张小票，选择你认为关联最紧密的商品对，完成后才能添加更多小票！</p>';
+            }
+        }
+        
+        // 更新思考问题
+        function updateThinkingQuestions() {
+            const q1 = document.getElementById('thinkingQ1');
+            const q2 = document.getElementById('thinkingQ2');
+            const q3 = document.getElementById('thinkingQ3');
+            const tip = document.getElementById('manualAnalysisTip');
+            const selectionArea = document.getElementById('studentSelectionArea');
+            const tooHardBtn = document.getElementById('tooHardBtn');
+            
+            if (currentReceiptCount <= 2) {
+                // 2张小票：简单分析，让学生选择
+                q1.style.display = 'block';
+                q2.style.display = 'none';
+                q3.style.display = 'none';
+                selectionArea.style.display = 'block';
+                tooHardBtn.style.display = 'none';
+                tip.innerHTML = '从这2张小票来看，<strong>百事可乐</strong>和<strong>妙脆角</strong>都出现了2次！';
+            } else if (currentReceiptCount <= 4) {
+                // 3-4张小票：开始变复杂，继续让学生选择
+                q1.style.display = 'block';
+                q2.style.display = 'block';
+                q3.style.display = 'none';
+                selectionArea.style.display = 'block';
+                tooHardBtn.style.display = 'none';
+                tip.innerHTML = '现在有' + currentReceiptCount + '张小票了，你还能快速找出哪些商品一起出现的次数最多吗？';
+            } else {
+                // 5张以上：引出算法需求，显示"太难了"按钮
+                q1.style.display = 'block';
+                q2.style.display = 'block';
+                q3.style.display = 'block';
+                selectionArea.style.display = 'none';
+                tooHardBtn.style.display = 'block';
+                tip.innerHTML = '数据变多了，手工分析变得越来越困难！想象一下，如果有1000张、10000张小票怎么办？';
+            }
+        }
+        
+        // 检查学生答案
+        function checkStudentAnswer() {
+            const selected = Array.from(document.querySelectorAll('input[name="product"]:checked'))
+                .map(cb => cb.value);
+            
+            if (selected.length !== 2) {
+                showFeedback('请选择恰好两种商品！', 'warning');
+                return;
+            }
+            
+            // 根据当前小票数量判断答案
+            const correctPairs = {
+                2: [['百事可乐', '妙脆角'], ['妙脆角', '百事可乐']],
+                3: [['百事可乐', '妙脆角'], ['妙脆角', '百事可乐']],
+                4: [['百事可乐', '妙脆角'], ['妙脆角', '百事可乐']],
+            };
+            
+            const isCorrect = correctPairs[currentReceiptCount]?.some(pair => 
+                pair[0] === selected[0] && pair[1] === selected[1] ||
+                pair[0] === selected[1] && pair[1] === selected[0]
+            );
+            
+            if (isCorrect) {
+                showFeedback('🎉 太棒了！你答对了！' + selected.join('和') + '确实经常一起被购买！', 'success');
+                // 答对后禁用按钮，显示"已确认"
+                checkButtonClicked = true;
+                const checkBtn = document.getElementById('checkAnswerBtn');
+                checkBtn.disabled = true;
+                checkBtn.style.opacity = '0.5';
+                checkBtn.style.cursor = 'not-allowed';
+                checkBtn.innerHTML = '<i class="fas fa-check-circle"></i> 已确认';
+                
+                // 启用"添加更多小票"按钮
+                const addBtn = document.getElementById('addReceiptsBtn');
+                addBtn.disabled = false;
+                addBtn.style.opacity = '1';
+                addBtn.style.cursor = 'pointer';
+                
+                // 更新提示文字
+                const hintDiv = document.getElementById('receiptHint');
+                if (hintDiv) {
+                    hintDiv.innerHTML = '<p style="color: #27ae60; font-size: 0.95rem; display: flex; align-items: center; gap: 8px;"><i class="fas fa-check-circle"></i><strong>✓ 分析正确！</strong>现在你可以点击下方按钮添加更多小票进行更深入的分析！</p>';
+                }
+                
+                // 更新进度：根据当前处理的小票数量计算进度
+                const progressMap = {2: 20, 3: 35, 4: 50, 6: 65, 8: 80, 10: 85};
+                const currentProgress = progressMap[currentReceiptCount] || Math.min(Math.round(currentReceiptCount * 8.5), 85);
+                sendProgressUpdate(currentProgress);
+                updateLocalProgress(currentProgress);
+            } else {
+                showFeedback('💡 再想想看，从当前的小票数据中，哪些商品一起出现的次数最多呢？', 'info');
+                // 答错时保持按钮可用，允许重新选择
+                // 取消当前选择，让学生重新选
+                document.querySelectorAll('input[name="product"]').forEach(cb => cb.checked = false);
+                
+                // 发送错误次数到父页面
+                if (window.parent !== window) {
+                    window.parent.postMessage({
+                        type: 'answerWrong',
+                        task: 'readData',
+                        question: '选择关联最紧密的商品对',
+                        wrongAnswer: selected.join(', ')
+                    }, '*');
+                }
+            }
+        }
+        
+        // 显示反馈
+        function showFeedback(text, type) {
+            const feedback = document.getElementById('selectionFeedback');
+            const textEl = document.getElementById('feedbackText');
+            
+            feedback.style.display = 'block';
+            textEl.textContent = text;
+            
+            // 设置反馈样式
+            if (type === 'success') {
+                textEl.style.backgroundColor = '#d4edda';
+                textEl.style.color = '#155724';
+            } else if (type === 'warning') {
+                textEl.style.backgroundColor = '#fff3cd';
+                textEl.style.color = '#856404';
+            } else {
+                textEl.style.backgroundColor = '#d1ecf1';
+                textEl.style.color = '#0c5460';
+            }
+        }
+        
+        // 太难了，选不出来
+        function tooHard() {
+            alert('没关系！当数据量很大时，手工分析确实非常困难。这就是为什么我们需要学习用计算机程序来帮我们解决这类问题！');
+            document.getElementById('addReceiptsBtn').style.display = 'none';
+            document.getElementById('tooHardBtn').style.display = 'none';
+            document.getElementById('toPhase2Btn').style.display = 'block';
+        }
+        
+        // 生成交易字典（流水号为键，商品号列表为值）
+        function generateTransactionDict() {
+            const dict = {};
+            
+            // 构建字典：流水号 -> 商品号列表
+            for (const receipt of receiptData) {
+                const receiptId = receipt.receiptId;
+                const productIds = receipt.items.map(item => item.id);
+                dict[receiptId] = productIds;
+            }
+            
+            // 显示字典
+            const dictContent = document.getElementById('dictContent');
+            let dictHTML = '';
+            
+            for (const [key, values] of Object.entries(dict)) {
+                dictHTML += `<span style="color: #e74c3c;">'${key}'</span>: [<span style="color: #27ae60;">${values.join(', ')}</span>],<br>`;
+            }
+            
+            dictContent.innerHTML = dictHTML;
+        }
+        
+        // 切换到阶段2
+        function goToPhase2() {
+            currentPhase = 2;
+            updatePhaseIndicator();
+            
+            document.getElementById('step1').style.display = 'none';
+            document.getElementById('step2').style.display = 'block';
+            document.getElementById('waitingMessage').style.display = 'none';
+        }
+        
+        // 切换到阶段3
+        function goToPhase3() {
+            currentPhase = 3;
+            updatePhaseIndicator();
+            
+            document.getElementById('step2').style.display = 'none';
+            document.getElementById('step3').style.display = 'block';
+        }
+        
+        // 返回阶段1
+        function goToPhase1() {
+            currentPhase = 1;
+            updatePhaseIndicator();
+            
+            document.getElementById('step2').style.display = 'none';
+            document.getElementById('step1').style.display = 'block';
+        }
+        
+        // 更新阶段指示器
+        function updatePhaseIndicator() {
+            for (let i = 1; i <= 4; i++) {
+                const phase = document.getElementById('phase' + i);
+                phase.classList.remove('active', 'completed', 'disabled');
+                
+                if (i < currentPhase) {
+                    phase.classList.add('completed');
+                } else if (i === currentPhase) {
+                    phase.classList.add('active');
+                } else {
+                    phase.classList.add('disabled');
+                }
+            }
+        }
+        
+        // 处理数据选项选择
+        document.querySelectorAll('input[name="data-select"]').forEach(checkbox => {
+            checkbox.addEventListener('change', function() {
+                selectedDataTypes = Array.from(document.querySelectorAll('input[name="data-select"]:checked'))
+                    .map(cb => cb.value);
+                
+                // 更新选项样式
+                document.querySelectorAll('.data-option').forEach(option => {
+                    option.classList.toggle('selected', option.querySelector('input').checked);
+                });
+                
+                // 更新选择预览
+                updateSelectionPreview();
+            });
+        });
+        
+        // 更新选择预览
+        function updateSelectionPreview() {
+            const previewDiv = document.getElementById('selectionPreview');
+            const previewList = document.getElementById('selectedPreviewList');
+            
+            if (selectedDataTypes.length > 0) {
+                previewDiv.style.display = 'block';
+                previewList.innerHTML = selectedDataTypes.map(type => {
+                    return `<span class="data-chip selected-data">
+                        <i class="fas fa-check"></i> ${type}
+                    </span>`;
+                }).join('');
+            } else {
+                previewDiv.style.display = 'none';
+            }
+        }
+        
+        // 开始提取数据
+        function startExtraction() {
+            if (selectedDataTypes.length === 0) {
+                alert('请至少选择一种数据类型！');
+                return;
+            }
+            
+            currentPhase = 4;
+            updatePhaseIndicator();
+            
+            extractionComplete = true;
+            
+            // 提取数据 - 根据用户选择
+            extractedA = [];  // 商品相关数据
+            extractedB = [];  // 交易相关数据
+            extractedQty = []; // 数量数据
+            extractedPrice = []; // 价格数据
+            extractedTime = []; // 时间数据
+            
+            for (const receipt of receiptData) {
+                for (const item of receipt.items) {
+                    if (selectedDataTypes.includes('商品号')) {
+                        extractedA.push(item.id);
+                    }
+                    if (selectedDataTypes.includes('流水号')) {
+                        extractedB.push(receipt.receiptId);
+                    }
+                    if (selectedDataTypes.includes('数量')) {
+                        extractedQty.push(item.qty);
+                    }
+                    if (selectedDataTypes.includes('价格')) {
+                        extractedPrice.push(item.price);
+                    }
+                    if (selectedDataTypes.includes('时间')) {
+                        extractedTime.push(receipt.date);
+                    }
+                }
+            }
+            
+            // 显示结果
+            document.getElementById('step3').style.display = 'none';
+            document.getElementById('waitingMessage').style.display = 'none';
+            document.getElementById('resultPanel').style.display = 'block';
+            document.getElementById('completeTaskArea').style.display = 'block';
+            
+            // 显示选择的数据类型
+            const selectedTypesDiv = document.getElementById('selectedTypes');
+            selectedTypesDiv.innerHTML = selectedDataTypes.map(type => {
+                const typeColors = {
+                    '流水号': '#118ab2',
+                    '商品号': '#ff6b6b',
+                    '数量': '#06d6a0',
+                    '价格': '#ffd166',
+                    '时间': '#9b59b6'
+                };
+                return `<div class="data-chip selected-data" style="background-color: ${typeColors[type] || '#667eea'};">
+                    <i class="fas fa-check"></i> ${type}
+                </div>`;
+            }).join('');
+            
+            // 显示提取的数据片段
+            const extractedDataDiv = document.getElementById('extractedData');
+            let chipsHTML = '';
+            const mainArray = selectedDataTypes.includes('商品号') ? extractedA : extractedB;
+            const displayCount = Math.min(10, mainArray.length);
+            
+            for (let i = 0; i < displayCount; i++) {
+                let chipContent = '';
+                if (selectedDataTypes.includes('流水号')) {
+                    chipContent += `<span class="highlight-流水号">${extractedB[i]}</span>`;
+                }
+                if (selectedDataTypes.includes('商品号')) {
+                    chipContent += (chipContent ? '<span style="color: #999;">→</span>' : '') + `<span class="highlight-商品号">${extractedA[i]}</span>`;
+                }
+                if (selectedDataTypes.includes('数量')) {
+                    chipContent += (chipContent ? '<span style="color: #999;">|</span>' : '') + `<span class="highlight-数量">x${extractedQty[i]}</span>`;
+                }
+                if (selectedDataTypes.includes('价格')) {
+                    chipContent += (chipContent ? '<span style="color: #999;">|</span>' : '') + `<span class="highlight-价格">¥${extractedPrice[i].toFixed(2)}</span>`;
+                }
+                chipsHTML += `<div class="data-chip">${chipContent}</div>`;
+            }
+            if (mainArray.length > displayCount) {
+                chipsHTML += `<div class="data-chip" style="background-color: #f0f0f0;">... 还有 ${mainArray.length - displayCount} 条记录</div>`;
+            }
+            extractedDataDiv.innerHTML = chipsHTML;
+            
+            // 显示数组 - 根据选择的数据类型
+            let arrayHTML = '';
+            if (selectedDataTypes.includes('商品号')) {
+                arrayHTML += `<div class="array-label"># 商品ID数组 a（按交易顺序）：</div>
+                    <div class="array-content">a = [${extractedA.join(', ')}]</div>`;
+            }
+            if (selectedDataTypes.includes('流水号')) {
+                arrayHTML += `<div class="array-label"># 流水号数组 b（与a对应）：</div>
+                    <div class="array-content">b = ['${extractedB.join("', '")}']</div>`;
+            }
+            if (selectedDataTypes.includes('数量')) {
+                arrayHTML += `<div class="array-label"># 数量数组：</div>
+                    <div class="array-content">数量 = [${extractedQty.join(', ')}]</div>`;
+            }
+            if (selectedDataTypes.includes('价格')) {
+                arrayHTML += `<div class="array-label"># 价格数组：</div>
+                    <div class="array-content">价格 = [${extractedPrice.map(p => '¥' + p.toFixed(2)).join(', ')}]</div>`;
+            }
+            
+            document.getElementById('arrayContainer').innerHTML = arrayHTML;
+            
+            // 生成交易字典（流水号为键，商品号列表为值）
+            generateTransactionDict();
+            
+            // 更新计数 - 使用提取的数据数组长度
+            const recordCount = selectedDataTypes.includes('商品号') ? extractedA.length : extractedB.length;
+            document.getElementById('resultTotalCount').textContent = recordCount;
+            
+            updateButtonState();
+        }
+        
+        // 记录操作错误
+        function recordOperationError(message, element) {
+            // 发送消息给父页面
+            if (window.parent && window.parent.postMessage) {
+                window.parent.postMessage({
+                    type: 'operationError',
+                    task: 'readData',
+                    message: message,
+                    element: element
+                }, '*');
+            }
+            
+            // 同时保存到localStorage
+            try {
+                const saved = localStorage.getItem('currentStudent');
+                if (saved) {
+                    const userData = JSON.parse(saved);
+                    if (!userData.operationErrors) userData.operationErrors = [];
+                    userData.operationErrors.push({
+                        task: 'readData',
+                        message: message,
+                        element: element,
+                        timestamp: Date.now()
+                    });
+                    localStorage.setItem('currentStudent', JSON.stringify(userData));
+                }
+            } catch (e) {
+                console.error('保存操作错误失败:', e);
+            }
+        }
+
+        // 检查任务是否完成
+        function checkTaskCompleted() {
+            return extractionComplete === true;
+        }
+        
+        // 更新按钮状态（现在只有一个跳转按钮）
+        function updateButtonState() {
+            // 按钮现在始终可用，因为只有在任务完成时才显示
+        }
+        
+        // 发送进度更新消息
+        function sendProgressUpdate(progress) {
+            if (window.parent !== window) {
+                window.parent.postMessage({
+                    type: 'taskProgress',
+                    task: 'readData',
+                    progress: progress
+                }, '*');
+            }
+        }
+
+        // 更新本地进度显示
+        function updateLocalProgress(progress) {
+            const progressBar = document.getElementById('progress-bar');
+            const progressText = document.getElementById('student-progress-hint');
+            if (progressBar) {
+                progressBar.style.width = progress + '%';
+            }
+            if (progressText) {
+                progressText.textContent = `当前进度: ${progress}%`;
+            }
+        }
+
+        // 完成任务
+        function completeTask() {
+            if (!checkTaskCompleted()) return;
+            
+            // 禁用跳转按钮
+            const btn = document.querySelector('#completeTaskArea button');
+            if (btn) {
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 提交中...';
+                btn.disabled = true;
+            }
+            
+            const taskKey = 'readData';
+            
+            // 计算正确次数（假设完成任务即为正确，数据预处理有5个填空）
+            const correctAnswers = 5;
+            
+            if (window.parent !== window) {
+                window.parent.postMessage({
+                    type: 'taskComplete',
+                    taskKey: taskKey,
+                    correctCount: correctAnswers,
+                    totalQuestions: 5,
+                    data: {
+                        selectedTypes: selectedDataTypes,
+                        arrayA: extractedA,
+                        arrayB: extractedB
+                    }
+                }, '*');
+            }
+            
+            // 保存到localStorage
+            try {
+                const saved = localStorage.getItem('currentStudent');
+                if (saved) {
+                    const userData = JSON.parse(saved);
+                    if (!userData.taskStatus) userData.taskStatus = {};
+                    if (!userData.taskProgress) userData.taskProgress = {};
+                    if (!userData.correctCount) userData.correctCount = {};
+                    userData.taskStatus.readData = 'completed';
+                    userData.taskProgress.readData = 100;
+                    userData.correctCount.readData = (userData.correctCount.readData || 0) + correctAnswers;
+                    localStorage.setItem('currentStudent', JSON.stringify(userData));
+                }
+            } catch (e) {}
+            
+            // 更新进度到100%
+            sendProgressUpdate(100);
+            updateLocalProgress(100);
+            
+            setTimeout(function() {
+                if (btn) {
+                    btn.innerHTML = '<i class="fas fa-check"></i> 已完成';
+                }
+                alert('恭喜！数据预处理任务已完成！\n\n你选择提取的数据类型：' + selectedDataTypes.join('、'));
+                // 跳转到拓展练习任务
+                window.location.href = 'extension.html';
+            }, 1000);
+        }
+        
+        // 从结果区域完成任务
+        function completeTaskFromArea() {
+            completeTask();
+        }
+        
+        // 显示设计意图弹窗
+        function showDesignIntent() {
+            // 创建遮罩层
+            const overlay = document.createElement('div');
+            overlay.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.5);
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                z-index: 1000;
+            `;
+            
+            // 创建弹窗
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                background: white;
+                border-radius: 12px;
+                padding: 35px;
+                max-width: 700px;
+                width: 90%;
+                box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+                position: relative;
+            `;
+            
+            // 创建标题
+            const title = document.createElement('h3');
+            title.textContent = '设计意图';
+            title.style.cssText = `
+                margin: 0 0 25px 0;
+                color: #1976d2;
+                font-size: 1.7rem;
+                display: flex;
+                align-items: center;
+                gap: 12px;
+            `;
+            title.innerHTML = '<i class="fas fa-lightbulb" style="color: #ffc107;"></i> 设计意图';
+            
+            // 创建内容
+            const content = document.createElement('p');
+            content.textContent = '从超市购物场景切入，增强直观体验，激发学生的探究兴趣。利用"人工统计局限"与"海量数据挑战"的强烈对比，让学生在真实的需求驱动下，完成从"要我学"到"我要做实验"的转变。';
+            content.style.cssText = `
+                margin: 0 0 25px 0;
+                line-height: 2;
+                font-size: 1.25rem;
+                color: #333;
+                text-align: justify;
+            `;
+            
+            // 创建关闭按钮
+            const closeBtn = document.createElement('button');
+            closeBtn.textContent = '关闭';
+            closeBtn.style.cssText = `
+                background: #1976d2;
+                color: white;
+                border: none;
+                padding: 12px 30px;
+                border-radius: 5px;
+                font-size: 1.15rem;
+                cursor: pointer;
+                float: right;
+            `;
+            closeBtn.onclick = function() {
+                document.body.removeChild(overlay);
+            };
+            
+            // 组装弹窗
+            modal.appendChild(title);
+            modal.appendChild(content);
+            modal.appendChild(closeBtn);
+            overlay.appendChild(modal);
+            
+            // 添加到页面
+            document.body.appendChild(overlay);
+            
+            // 点击遮罩层也可以关闭
+            overlay.onclick = function(e) {
+                if (e.target === overlay) {
+                    document.body.removeChild(overlay);
+                }
+            };
+        }
+        
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 设置初始选项样式
+            document.querySelectorAll('.data-option').forEach(option => {
+                option.classList.toggle('selected', option.querySelector('input').checked);
+            });
+            
+            updateButtonState();
+            
+            // 绑定按钮事件
+            const checkBtn = document.getElementById('checkAnswerBtn');
+            const addBtn = document.getElementById('addReceiptsBtn');
+            
+            if (checkBtn) {
+                checkBtn.addEventListener('click', checkStudentAnswer);
+            }
+            
+            if (addBtn) {
+                addBtn.addEventListener('click', addMoreReceipts);
+            }
+        });
+    </script>
+</body>
+</html>

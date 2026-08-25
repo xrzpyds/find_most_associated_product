@@ -1,0 +1,886 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>超市购物侦探</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Comic Sans MS','Segoe UI','Arial Rounded MT Bold',sans-serif;}
+body{background:linear-gradient(135deg,#ffecd2 0%,#fcb69f 100%);min-height:100vh;padding:4px;overflow-x:hidden;}
+.header{text-align:center;margin-bottom:6px;padding:8px;background-color:rgba(255,255,255,0.95);border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,0.1);border:2px solid #ff9a76;}
+.header h1{color:#e74c3c;font-size:1.4rem;margin-bottom:2px;text-shadow:1px 1px 0 #ffd166;}
+.header p{color:#555;font-size:0.75rem;max-width:800px;margin:0 auto;line-height:1.1;}
+.supermarket-title{color:#4a69bd;font-weight:bold;font-size:0.8rem;margin-top:2px;}
+.game-container{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;}
+.code-section,.runtime-section{flex:1;min-width:400px;background-color:rgba(255,255,255,0.97);border-radius:8px;padding:8px;box-shadow:0 2px 6px rgba(0,0,0,0.1);border:2px solid #4a69bd;height:calc(100vh - 150px);overflow-y:auto;}
+.section-title{background-color:#e74c3c;color:white;padding:5px;border-radius:5px;margin-bottom:6px;text-align:center;font-size:0.9rem;display:flex;align-items:center;justify-content:center;gap:4px;}
+.code-section .section-title{background-color:#4a69bd;}
+.runtime-section .section-title{background-color:#27ae60;}
+.instructions{background-color:#f8f9fa;padding:5px;border-radius:5px;margin-bottom:6px;border-left:2px solid #e74c3c;font-size:0.75rem;line-height:1.1;}
+.data-preview{background-color:#f0f8ff;padding:5px;border-radius:5px;margin-bottom:6px;border:1px dashed #4a69bd;font-size:0.7rem;}
+.data-preview h3{color:#4a69bd;margin-bottom:3px;font-size:0.8rem;}
+.algorithm-steps{display:flex;flex-direction:column;gap:8px;margin-bottom:8px;}
+.step-box{background-color:#f8f9fa;border-radius:6px;padding:8px;border:2px solid #6a89cc;transition:all 0.3s;}
+.step-box.active{border-color:#27ae60;box-shadow:0 0 4px rgba(39,174,96,0.2);background-color:#f0fff4;}
+.step-title{font-size:0.85rem;color:#4a69bd;margin-bottom:4px;display:flex;align-items:center;gap:4px;}
+.step-number{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;background-color:#4a69bd;color:white;border-radius:50%;font-weight:bold;font-size:0.7rem;}
+.step-box.active .step-number{background-color:#27ae60;}
+.code-editor{background-color:#1a1a2e;color:#e6e6e6;padding:8px;border-radius:5px;font-family:'Courier New',monospace;font-size:0.75rem;line-height:1.0;overflow-x:visible;white-space:pre;height:auto;margin-bottom:6px;}
+.code-line{margin-bottom:0;padding:1px 0;transition:background-color 0.3s;font-size:0.75rem;}
+.code-line:hover{background-color:rgba(255,255,255,0.1);}
+.blank{display:inline-block;width:100px;height:16px;background-color:rgba(255,255,255,0.2);border:1px dashed #ff9a76;border-radius:2px;vertical-align:middle;margin:0 2px;cursor:pointer;}
+.blank.filled{background-color:rgba(120,224,143,0.3);border:1px solid #78e08f;color:white;text-align:center;line-height:14px;font-size:0.65rem;}
+.code-options{display:none;position:absolute;background-color:#f1f1f1;min-width:130px;box-shadow:0 2px 4px rgba(0,0,0,0.15);z-index:1;border-radius:3px;overflow:hidden;}
+.code-options button{color:black;padding:4px 6px;text-decoration:none;display:block;width:100%;text-align:left;border:none;background-color:white;cursor:pointer;transition:background-color 0.3s;font-size:0.7rem;}
+.code-options button:hover{background-color:#ddd;}
+.control-panel{text-align:center;margin-top:8px;display:flex;justify-content:center;gap:5px;flex-wrap:wrap;}
+.btn{padding:5px 10px;font-size:0.75rem;border:none;border-radius:3px;cursor:pointer;transition:all 0.3s;font-weight:bold;min-width:90px;}
+.start-btn{background-color:#e74c3c;color:white;box-shadow:0 2px 0 #c0392b;}
+.start-btn:hover{background-color:#c0392b;transform:translateY(1px);box-shadow:0 1px 0 #c0392b;}
+.run-btn{background-color:#27ae60;color:white;box-shadow:0 2px 0 #219653;}
+.run-btn:hover{background-color:#219653;transform:translateY(1px);box-shadow:0 1px 0 #219653;}
+.reset-btn{background-color:#f39c12;color:white;box-shadow:0 2px 0 #d68910;}
+.reset-btn:hover{background-color:#d68910;transform:translateY(1px);box-shadow:0 1px 0 #d68910;}
+.next-step-btn{background-color:#3498db;color:white;box-shadow:0 2px 0 #2980b9;}
+.next-step-btn:hover{background-color:#2980b9;transform:translateY(1px);box-shadow:0 1px 0 #2980b9;}
+.visualize-btn{background-color:#9b59b6;color:white;box-shadow:0 2px 0 #8e44ad;}
+.visualize-btn:hover{background-color:#8e44ad;transform:translateY(1px);box-shadow:0 1px 0 #8e44ad;}
+.runtime-display{background-color:#f8f9fa;padding:8px;border-radius:5px;height:calc(100% - 130px);overflow-y:auto;font-size:0.7rem;}
+.step-result{display:none;}
+.step-result.active{display:block;animation:fadeIn 0.5s;}
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+.data-table{width:100%;border-collapse:collapse;margin-top:5px;font-size:0.65rem;}
+.data-table th{background-color:#4a69bd;color:white;padding:3px;text-align:center;}
+.data-table td{padding:2px;text-align:center;border-bottom:1px solid #ddd;}
+.data-table tr:nth-child(even){background-color:#f2f2f2;}
+.data-table tr:hover{background-color:#e6f7ff;}
+.serial-number{color:#4a69bd;font-weight:bold;font-size:0.8rem;line-height:1.2;white-space:nowrap;} /* 优化流水号显示 */
+.product-id{color:#e74c3c;font-weight:bold;}
+.incidence{color:#27ae60;font-weight:bold;}
+.product-name{color:#9b59b6;font-weight:bold;font-size:0.7rem;}
+.animation-area{height:50px;background-color:#f0f8ff;border-radius:5px;margin-bottom:6px;display:flex;justify-content:center;align-items:center;position:relative;overflow:hidden;border:1px dashed #6a89cc;}
+.progress-bar{width:100%;height:8px;background-color:#e0e0e0;border-radius:3px;margin:6px 0;overflow:hidden;}
+.progress{height:100%;background-color:#27ae60;width:0%;transition:width 1s;}
+.footer{text-align:center;padding:5px;color:#4a69bd;font-size:0.65rem;background-color:rgba(255,255,255,0.8);border-radius:5px;}
+ul{padding-left:12px;margin:3px 0;}
+li{margin-bottom:1px;}
+.modal{display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background-color:rgba(0,0,0,0.5);}
+.modal-content{background-color:#fefefe;margin:3% auto;padding:0;border-radius:8px;width:90%;max-width:800px;box-shadow:0 4px 20px rgba(0,0,0,0.2);overflow:hidden;animation:modalFadeIn 0.3s;}
+@keyframes modalFadeIn{from{opacity:0;transform:translateY(-20px);}to{opacity:1;transform:translateY(0);}}
+@keyframes shake{0%,100%{transform:translateX(0);}10%,30%,50%,70%,90%{transform:translateX(-5px);}20%,40%,60%,80%{transform:translateX(5px);}}
+@keyframes slideInDown{from{opacity:0;transform:translateX(-50%) translateY(-30px);}to{opacity:1;transform:translateX(-50%) translateY(0);}}
+@keyframes slideOutUp{from{opacity:1;transform:translateX(-50%) translateY(0);}to{opacity:0;transform:translateX(-50%) translateY(-30px);}}
+.modal-header{background-color:#9b59b6;color:white;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;}
+.modal-header h2{margin:0;font-size:1.1rem;}
+.close-modal{color:white;font-size:1.5rem;font-weight:bold;cursor:pointer;}
+.close-modal:hover{color:#ffeb3b;}
+.modal-body{padding:16px;max-height:70vh;overflow-y:auto;font-size:0.8rem;}
+.visualization-container{margin-top:6px;}
+.two-dim-array{display:flex;flex-direction:column;align-items:center;margin-bottom:12px;}
+.array-row{display:flex;margin-bottom:1px;}
+.array-cell{width:45px;height:45px;border:1px solid #4a69bd;display:flex;flex-direction:column;justify-content:center;align-items:center;margin:1px;background-color:white;transition:all 0.3s;font-size:0.8rem;padding:2px;} /* 增大单元格和字体 */
+.array-cell.header{background-color:#4a69bd;color:white;font-weight:bold;font-size:0.75rem;padding:2px;} /* 调整表头字体 */
+.array-cell.selected{background-color:#ffeb3b;transform:scale(1.1);box-shadow:0 0 8px rgba(255,193,7,0.8);z-index:1;}
+.one-dim-array{display:flex;flex-wrap:wrap;justify-content:center;margin:12px 0;}
+.one-dim-element{width:40px;height:40px;border:2px solid #9b59b6;margin:3px;display:flex;flex-direction:column;justify-content:center;align-items:center;border-radius:5px;background-color:white;transition:all 0.3s;}
+.one-dim-index{font-size:0.6rem;color:#666;margin-bottom:2px;}
+.one-dim-value{font-size:0.75rem;font-weight:bold;color:#2c3e50;} /* 调整一维数组数值字体 */
+.one-dim-element.selected{background-color:#ffeb3b;border-color:#e74c3c;transform:scale(1.1);box-shadow:0 0 8px rgba(231,76,60,0.8);}
+.formula-container{background-color:#f8f9fa;padding:10px;border-radius:6px;border:1px solid #ddd;margin:12px 0;text-align:center;font-size:0.85rem;}
+.formula{font-family:'Courier New',monospace;background-color:#e8f4ff;padding:4px 8px;border-radius:3px;margin:0 4px;color:#2c3e50;font-weight:bold;}
+.coordinate-input{display:flex;justify-content:center;gap:12px;margin:12px 0;align-items:center;}
+.coordinate-input input{width:50px;padding:4px;text-align:center;border:1px solid #ccc;border-radius:3px;font-size:0.8rem;}
+.calculation-result{background-color:#f0f8ff;padding:10px;border-radius:6px;margin:12px 0;border-left:4px solid #4a69bd;font-size:0.8rem;}
+.detective-note{background-color:#fffacd;padding:8px;border-radius:5px;margin:12px 0;border:1px dashed #f39c12;font-size:0.75rem;}
+.explanation-box{background-color:#f0f8ff;padding:10px;border-radius:6px;margin:12px 0;border:1px solid #4a69bd;}
+.explanation-box h3{margin-top:0;color:#4a69bd;}
+@media(max-width:1000px){.game-container{flex-direction:column;}.code-section,.runtime-section{min-width:100%;height:auto;}.header h1{font-size:1.2rem;}.btn{padding:4px 8px;font-size:0.7rem;min-width:80px;}.array-cell{width:40px;height:40px;font-size:0.7rem;}}
+@media(max-width:600px){.control-panel{flex-direction:column;align-items:center;}.btn{width:100%;max-width:150px;}.code-editor{font-size:0.65rem;}.blank{width:80px;}.modal-content{width:95%;margin:8% auto;}.array-cell{width:35px;height:35px;font-size:0.65rem;}.one-dim-element{width:35px;height:35px;}}
+</style>
+</head>
+<body>
+<div class="header">
+<h1><i class="fas fa-user-secret"></i>超市购物侦探</h1>
+<p class="supermarket-title">学习一维数组存储二维表格数据的原理+分析商品购买关联规律</p>
+<p>欢迎来到超市购物侦探游戏！在这里，你将学习如何用一维数组存储二维表格，并分析商品之间的关联规律。</p>
+</div>
+<div class="game-container">
+<div class="code-section">
+<!-- 即时反馈提示区域 -->
+<div id="instantHintArea" style="display:none;position:fixed;left:50%;top:30%;transform:translateX(-50%);z-index:10000;padding:18px 24px;border-radius:12px;box-shadow:0 8px 25px rgba(0,0,0,0.25);min-width:300px;max-width:420px;">
+</div>
+<div class="section-title"><i class="fas fa-code"></i>算法步骤与代码填空</div>
+<div class="instructions">
+<p><strong>任务说明：</strong>商品关联分析分为两个步骤，请按顺序完成每个步骤的代码填空。</p>
+<p><strong>数据来源：</strong>"超市流水账.xlsx"-包含5种商品，5笔交易流水(b01-b05)</p>
+</div>
+<div class="algorithm-steps">
+<div class="step-box" id="step1-box">
+<div class="step-title"><span class="step-number">1</span>步骤一：将流水号相同的商品存储到同一列表中</div>
+<div class="data-preview">
+<p><strong>输入数据：</strong></p>
+<p><strong>a(商品ID):</strong>[1,2,4,3,5,4,1,4,5,1,3,5,3,4,5,1,2,4]</p>
+<p><strong>b(流水号):</strong>['b01','b01','b01','b01','b02','b02','b02','b03','b03','b03','b03','b04','b04','b04','b05','b05','b05','b05']</p>
+</div>
+<div class="code-editor">
+<div class="code-line"><span style="color:#ff9a76;">serial_number</span> = {}</div>
+<div class="code-line"><span style="color:#4a69bd;"># 以流水号为键，存储相同流水号的商品</span></div>
+<div class="code-line"></div>
+<div class="code-line"><span style="color:#4a69bd;"># 将流水号相同的商品存储到同一列表中</span></div>
+<div class="code-line"><span style="color:#6a89cc;">for</span> i <span style="color:#6a89cc;">in</span> <span style="color:#78e08f;">range</span>(<span style="color:#78e08f;">len</span>(a)):</div>
+<div class="code-line">    <span style="color:#6a89cc;">if</span> <span class="blank" id="blank1" onclick="showOptions(1)">点击选择代码</span>:</div>
+<div class="code-line">        serial_number[<span class="blank" id="blank2" onclick="showOptions(2)">点击选择代码</span>].append(a[i])</div>
+<div class="code-line">    <span style="color:#6a89cc;">else</span>:</div>
+<div class="code-line">        serial_number[<span class="blank" id="blank3" onclick="showOptions(3)">点击选择代码</span>] = [a[i]]</div>
+</div>
+</div>
+<div class="step-box" id="step2-box" style="display:none;">
+<div class="step-title"><span class="step-number">2</span>步骤二：统计各商品关联次数</div>
+<div class="code-editor">
+<div class="code-line"><span style="color:#78e08f;">m</span> = 5  <span style="color:#4a69bd;"># 商品种类数</span></div>
+<div class="code-line"></div>
+<div class="code-line"><span style="color:#4a69bd;"># 存储各商品关联次数的一维数组</span></div>
+<div class="code-line"><span style="color:#ff9a76;">incidence_times</span> = [0] * (m * m + 1)</div>
+<div class="code-line"></div>
+<div class="code-line"><span style="color:#4a69bd;"># 统计各商品关联次数</span></div>
+<div class="code-line"><span style="color:#6a89cc;">for</span> key <span style="color:#6a89cc;">in</span> serial_number:</div>
+<div class="code-line">    <span style="color:#6a89cc;">for</span> i <span style="color:#6a89cc;">in</span> <span style="color:#78e08f;">range</span>(<span style="color:#78e08f;">len</span>(serial_number[key]) - 1):</div>
+<div class="code-line">        <span style="color:#6a89cc;">for</span> j <span style="color:#6a89cc;">in</span> <span style="color:#78e08f;">range</span>(i + 1, <span style="color:#78e08f;">len</span>(serial_number[key])):</div>
+<div class="code-line">            product1 = serial_number[key][i]</div>
+<div class="code-line">            product2 = serial_number[key][j]</div>
+<div class="code-line">            min_product = min(product1, product2)</div>
+<div class="code-line">            max_product = max(product1, product2)</div>
+<div class="code-line">            incidence_times[<span class="blank" id="blank4" onclick="showOptions(4)">点击选择代码</span>] += 1</div>
+</div>
+<div class="detective-note">
+<i class="fas fa-lightbulb"></i><strong>侦探提示：</strong>不理解代码中的<code>(min_product-1)*m+max_product</code>？点击下方"可视化原理"按钮，学习二维表格如何存储在一维数组中！
+</div>
+</div>
+</div>
+<div class="progress-bar"><div class="progress" id="progressBar"></div></div>
+<div class="control-panel">
+<button class="btn start-btn" onclick="startTask()"><i class="fas fa-play-circle"></i>开始任务</button>
+<button class="btn next-step-btn" id="nextStepBtn" onclick="nextStep()" disabled><i class="fas fa-forward"></i>下一步</button>
+<button class="btn visualize-btn" onclick="openVisualizationModal()"><i class="fas fa-th"></i>可视化原理</button>
+<button class="btn reset-btn" onclick="resetGame()"><i class="fas fa-redo-alt"></i>重置游戏</button>
+</div>
+</div>
+<div class="runtime-section">
+<div class="section-title"><i class="fas fa-chart-line"></i>运行结果展示区</div>
+<div class="instructions">
+<p><strong>运行说明：</strong>运行区将展示算法每个步骤的执行过程和结果。请按顺序完成每个步骤。</p>
+</div>
+<div class="animation-area" id="animationArea"><div id="animationText">等待运行...</div></div>
+<div class="runtime-display" id="runtimeDisplay">
+<div class="step-result active" id="initial-data">
+<h3><i class="fas fa-info-circle"></i>初始数据预览</h3>
+<p>已成功读取"超市流水账.xlsx"文件，包含以下数据：</p>
+<table class="data-table">
+<tr><th>流水号</th><th>商品ID</th><th>商品名称</th></tr>
+<tr><td class="serial-number">b01</td><td>1,2,4,3</td><td>百事可乐,香飘飘奶茶,妙脆角,原味冰红茶</td></tr>
+<tr><td class="serial-number">b02</td><td>5,4,1</td><td>伊利舒化奶,妙脆角,百事可乐</td></tr>
+<tr><td class="serial-number">b03</td><td>4,5,1,3</td><td>妙脆角,伊利舒化奶,百事可乐,原味冰红茶</td></tr>
+<tr><td class="serial-number">b04</td><td>5,3,4</td><td>伊利舒化奶,原味冰红茶,妙脆角</td></tr>
+<tr><td class="serial-number">b05</td><td>5,1,2,4</td><td>伊利舒化奶,百事可乐,香飘飘奶茶,妙脆角</td></tr>
+</table>
+<p><strong>商品名称映射：</strong></p>
+<ul>
+<li><span class="product-id">1</span>:百事可乐</li>
+<li><span class="product-id">2</span>:香飘飘奶茶</li>
+<li><span class="product-id">3</span>:原味冰红茶</li>
+<li><span class="product-id">4</span>:妙脆角</li>
+<li><span class="product-id">5</span>:伊利舒化奶</li>
+</ul>
+<p>请先点击"开始任务"按钮，然后完成步骤一的代码填空。</p>
+</div>
+<div class="step-result" id="step1-result">
+<h3><i class="fas fa-layer-group"></i>步骤一结果：商品分组</h3>
+<p>以下是根据流水号分组后的结果：</p>
+<div id="step1-result-content"></div>
+</div>
+<div class="step-result" id="step2-result">
+<h3><i class="fas fa-link"></i>步骤二结果：关联次数统计</h3>
+<p>以下是商品关联次数统计结果：</p>
+<div id="step2-result-content"></div>
+
+<!-- 完成任务跳转按钮区域 -->
+<div id="completeTaskArea" style="display:none;margin-top:10px;background-color:#e8f5e9;border-radius:12px;border:2px solid #4caf50;padding:15px 25px;text-align:center;box-shadow:0 4px 15px rgba(76,175,80,0.25);">
+<h4 style="margin:0 0 8px 0;color:#2e7d32;font-size:1.15rem;font-weight:bold;">→ 继续下一个任务</h4>
+<p style="margin:0 0 12px 0;font-size:0.85rem;color:#388e3c;">已完成关联次数统计！点击下方按钮跳转到下一个环节</p>
+<button onclick="completeTask()" style="background:linear-gradient(135deg,#4caf50,#45a049);color:white;border:none;padding:10px 32px;border-radius:8px;font-size:1rem;font-weight:bold;cursor:pointer;box-shadow:0 4px 12px rgba(76,175,80,0.5);transition:all 0.3s;">✓ 我已完成此任务，跳转到下一个环节</button>
+</div>
+</div>
+
+</div>
+</div>
+</div>
+
+<!-- 代码选项弹窗 -->
+<div id="codeOptionsModal" style="display:none;position:fixed;z-index:1001;left:0;top:0;width:100%;height:100%;background-color:rgba(0,0,0,0.3);">
+<div style="background-color:#fefefe;margin:20% auto;padding:0;border-radius:8px;width:300px;box-shadow:0 4px 20px rgba(0,0,0,0.2);overflow:hidden;">
+<div style="background-color:#4a69bd;color:white;padding:10px;text-align:center;font-size:0.9rem;">选择代码</div>
+<div id="optionsContent" style="padding:15px;max-height:200px;overflow-y:auto;"></div>
+<div style="padding:10px;text-align:center;">
+<button class="btn" onclick="hideOptions()" style="min-width:80px;background-color:#f39c12;">取消</button>
+</div>
+</div>
+</div>
+
+<div id="visualizationModal" class="modal">
+<div class="modal-content">
+<div class="modal-header">
+<h2><i class="fas fa-th"></i>二维表格存储在一维数组中的原理</h2>
+<span class="close-modal" onclick="closeVisualizationModal()">&times;</span>
+</div>
+<div class="modal-body">
+<div class="explanation-box">
+<h3><i class="fas fa-user-secret"></i>侦探推理：为什么需要这种转换？</h3>
+<p>计算机内存是"线性"的，就像一条长长的货架通道，只能一维排列。但我们的商品关联表格是二维的（行×列）。</p>
+<p><strong>解决方案：</strong>将二维表格"展开"成一维数组，按照<strong>行优先</strong>的顺序存储。</p>
+<div class="formula-container">
+<p><strong>转换公式：</strong>一维索引=<span class="formula">行号×列总数+列号</span></p>
+<p><strong>实例：</strong>位置(2,3)→索引=<span class="formula">2×5+3=13</span></p>
+</div>
+<p><strong>在代码中的应用：</strong><code>(serial_number[key][i]-1)*m+serial_number[key][j]</code></p>
+<p>这里的<code>serial_number[key][i]-1</code>就是行号，<code>m</code>是列总数（5），<code>serial_number[key][j]</code>就是列号。</p>
+</div>
+<div class="visualization-container">
+<h3><i class="fas fa-table"></i>5×5商品关联表格</h3>
+<p>这是一个5×5的表格，表示5种商品之间的关联关系：</p>
+<div class="two-dim-array">
+<div class="array-row">
+<div class="array-cell header"></div>
+<div class="array-cell header" style="font-size:0.75rem;padding:2px;">商品1</div>
+<div class="array-cell header" style="font-size:0.75rem;padding:2px;">商品2</div>
+<div class="array-cell header" style="font-size:0.75rem;padding:2px;">商品3</div>
+<div class="array-cell header" style="font-size:0.75rem;padding:2px;">商品4</div>
+<div class="array-cell header" style="font-size:0.75rem;padding:2px;">商品5</div>
+</div>
+<div id="twoDimGrid"></div>
+</div>
+<div class="coordinate-input">
+<span>选择表格位置：</span>
+<span>行号(0-4):<input type="number" id="rowInput" min="0" max="4" value="2"></span>
+<span>列号(0-4):<input type="number" id="colInput" min="0" max="4" value="3"></span>
+<button class="btn run-btn" onclick="selectCell()"><i class="fas fa-search"></i>查找对应索引</button>
+</div>
+<div class="calculation-result" id="calculationResult">
+<p>二维坐标:(<span id="coordRow">2</span>,<span id="coordCol">3</span>)</p>
+<p>一维索引计算:<span id="calcFormula">2×5+3=13</span></p>
+<p>对应一维数组索引:<span id="calcResult" style="color:#e74c3c;font-weight:bold;">13</span></p>
+</div>
+<h3><i class="fas fa-bars"></i>展开后的一维数组（25个元素）</h3>
+<p>表格按行展开成一维数组，每个元素存储原表格中对应位置的关联次数：</p>
+<div class="one-dim-array" id="oneDimArray"></div>
+<div class="detective-note">
+<i class="fas fa-lightbulb"></i><strong>侦探推理验证：</strong>点击表格中的任意单元格，观察它在右边一维数组中的对应位置。你发现了什么规律？
+</div>
+<div class="explanation-box">
+<h3><i class="fas fa-code"></i>回到代码中的实际应用</h3>
+<p>在步骤二的代码中：<code>incidence_times=[0]*(m*m+1)</code>创建了一个有26个元素的一维数组（索引0-25）。</p>
+<p>当统计商品1和商品4的关联次数时，计算：<code>(min(1,4)-1)*5+max(1,4)=(1-1)*5+4=4</code>，所以关联次数存储在<code>incidence_times[4]</code>中。</p>
+<p>这样，我们用一维数组就成功存储了二维的关联关系表！</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+
+<div class="footer">
+<p><i class="fas fa-user-secret"></i>超市购物侦探|学习一维数组存储二维表格原理|©2023超市算法实验室</p>
+</div>
+<script>
+let gameStarted=false;let currentStep=0;let blanksFilled=0;
+let serialNumberData={};let incidenceTimes=[];
+const a=[1,2,4,3,5,4,1,4,5,1,3,5,3,4,5,1,2,4];
+const b=['b01','b01','b01','b01','b02','b02','b02','b03','b03','b03','b03','b04','b04','b04','b05','b05','b05','b05'];
+const m=5;const productNames={1:"百事可乐",2:"香飘飘奶茶",3:"原味冰红茶",4:"妙脆角",5:"伊利舒化奶"};
+let selectedRow=2,selectedCol=3;const rows=5,cols=5;
+let currentBlankId = null;
+
+// 显示代码选项
+function showOptions(blankId) {
+    if (!gameStarted) {
+        alert("请先点击'开始任务'按钮！");
+        return;
+    }
+    
+    currentBlankId = blankId;
+    const optionsModal = document.getElementById('codeOptionsModal');
+    const optionsContent = document.getElementById('optionsContent');
+    
+    let optionsHTML = '';
+    
+    // 根据空白位置提供不同的选项
+    if (blankId === 1) {
+        optionsHTML = `
+            <button class="btn" onclick="selectOption('b[i] in serial_number')" style="width:100%;margin-bottom:5px;text-align:left;">b[i] in serial_number</button>
+            <button class="btn" onclick="selectOption('b[i] not in serial_number')" style="width:100%;margin-bottom:5px;text-align:left;">b[i] not in serial_number</button>
+            <button class="btn" onclick="selectOption('serial_number in b[i]')" style="width:100%;margin-bottom:5px;text-align:left;">serial_number in b[i]</button>
+        `;
+    } else if (blankId === 2) {
+        optionsHTML = `
+            <button class="btn" onclick="selectOption('b[i]')" style="width:100%;margin-bottom:5px;text-align:left;">b[i]</button>
+            <button class="btn" onclick="selectOption('a[i]')" style="width:100%;margin-bottom:5px;text-align:left;">a[i]</button>
+            <button class="btn" onclick="selectOption('i')" style="width:100%;margin-bottom:5px;text-align:left;">i</button>
+        `;
+    } else if (blankId === 3) {
+        optionsHTML = `
+            <button class="btn" onclick="selectOption('b[i]')" style="width:100%;margin-bottom:5px;text-align:left;">b[i]</button>
+            <button class="btn" onclick="selectOption('a[i]')" style="width:100%;margin-bottom:5px;text-align:left;">a[i]</button>
+            <button class="btn" onclick="selectOption('serial_number[i]')" style="width:100%;margin-bottom:5px;text-align:left;">serial_number[i]</button>
+        `;
+    } else if (blankId === 4) {
+        optionsHTML = `
+            <button class="btn" onclick="selectOption('(min_product-1)*m+max_product')" style="width:100%;margin-bottom:5px;text-align:left;">(min_product-1)*m+max_product</button>
+            <button class="btn" onclick="selectOption('(product1-1)*m+product2')" style="width:100%;margin-bottom:5px;text-align:left;">(product1-1)*m+product2</button>
+            <button class="btn" onclick="selectOption('(max_product-1)*m+min_product')" style="width:100%;margin-bottom:5px;text-align:left;">(max_product-1)*m+min_product</button>
+        `;
+    }
+    
+    optionsContent.innerHTML = optionsHTML;
+    optionsModal.style.display = 'block';
+}
+
+// 隐藏选项
+function hideOptions() {
+    document.getElementById('codeOptionsModal').style.display = 'none';
+}
+
+// 正确答案
+const correctAnswers = {
+    1: 'b[i] in serial_number',
+    2: 'b[i]',
+    3: 'b[i]',
+    4: '(min_product-1)*m+max_product'
+};
+
+// 学生答案
+const studentAnswers = {1: '', 2: '', 3: '', 4: ''};
+
+// 选择选项
+function selectOption(code) {
+    // 立即关闭弹窗
+    document.getElementById('codeOptionsModal').style.display = 'none';
+    
+    console.log('selectOption called, currentBlankId:', currentBlankId, 'code:', code);
+    
+    const blankElement = document.getElementById(`blank${currentBlankId}`);
+    if (!blankElement) {
+        console.log('ERROR: blank element not found for id:', currentBlankId);
+        return;
+    }
+    
+    blankElement.innerHTML = code;
+    blankElement.classList.add('filled');
+    studentAnswers[currentBlankId] = code;
+    
+    // 检查当前选择的答案是否正确
+    checkAnswerInstant(currentBlankId, code);
+    
+    // 更新填写数量
+    blanksFilled = Object.values(studentAnswers).filter(v => v !== '').length;
+    
+    const progress = 10 + (blanksFilled / 4) * 90;
+    document.getElementById('progressBar').style.width = `${progress}%`;
+    
+    const animationText = document.getElementById('animationText');
+    animationText.innerHTML = `已填写${blanksFilled}/4个空白`;
+    
+    if (blanksFilled === 3 && currentStep === 1) {
+        animationText.innerHTML = "步骤一完成！点击'下一步'继续";
+        animationText.style.color = "#27ae60";
+    } else if (blanksFilled === 4) {
+        animationText.innerHTML = "步骤二完成！请点击'下一步'执行步骤二";
+        animationText.style.color = "#27ae60";
+    }
+}
+
+// 即时检查答案并显示提示
+function checkAnswerInstant(blankId, selectedCode) {
+    const blankElement = document.getElementById(`blank${blankId}`);
+    const isCorrect = selectedCode === correctAnswers[blankId];
+    const hintArea = document.getElementById('instantHintArea');
+    
+    // 清除之前的样式
+    blankElement.style.borderColor = "";
+    blankElement.style.backgroundColor = "";
+    blankElement.style.animation = "";
+    
+    if (isCorrect) {
+        // 答案正确
+        blankElement.style.borderColor = "#27ae60";
+        blankElement.style.backgroundColor = "rgba(39,174,96,0.2)";
+        blankElement.style.borderWidth = "2px";
+        blankElement.style.borderStyle = "solid";
+        
+        hintArea.innerHTML = `
+            <div style="display:flex;align-items:center;gap:12px;">
+                <span style="font-size:1.6rem;">✅</span>
+                <div>
+                    <div style="font-weight:bold;color:#27ae60;font-size:1.1rem;">回答正确！</div>
+                    <div style="font-size:0.85rem;color:#555;margin-top:4px;">第${blankId}个空选择正确</div>
+                </div>
+            </div>
+        `;
+        hintArea.style.backgroundColor = "#d4edda";
+        hintArea.style.border = "2px solid #27ae60";
+    } else {
+        // 答案错误
+        blankElement.style.borderColor = "#e74c3c";
+        blankElement.style.backgroundColor = "rgba(231,76,60,0.2)";
+        blankElement.style.borderWidth = "2px";
+        blankElement.style.borderStyle = "solid";
+        blankElement.style.animation = 'shake 0.3s ease-in-out';
+        
+        // 发送错误次数到父页面
+        if (window.parent !== window) {
+            window.parent.postMessage({
+                type: 'answerWrong',
+                task: 'experiment',
+                question: `第${blankId}个填空`,
+                wrongAnswer: selectedCode
+            }, '*');
+        }
+        
+        // 获取正确答案提示
+        const hints = {
+            1: '提示：需要判断流水号是否已存在于字典中',
+            2: '提示：需要使用流水号作为字典的键',
+            3: '提示：需要使用流水号作为字典的键',
+            4: '提示：需要用最小商品ID和最大商品ID计算索引'
+        };
+        
+        hintArea.innerHTML = `
+            <div style="display:flex;align-items:center;gap:12px;">
+                <span style="font-size:1.6rem;">❌</span>
+                <div>
+                    <div style="font-weight:bold;color:#e74c3c;font-size:1.1rem;">回答错误！</div>
+                    <div style="font-size:0.85rem;color:#555;margin-top:4px;">${hints[blankId] || '请重新思考这个空的答案'}</div>
+                </div>
+            </div>
+        `;
+        hintArea.style.backgroundColor = "#f8d7da";
+        hintArea.style.border = "2px solid #e74c3c";
+    }
+    
+    // 显示提示
+    hintArea.style.display = 'block';
+    hintArea.style.animation = 'slideInDown 0.3s ease';
+    
+    // 清除之前的定时器
+    if (window.hintTimer) clearTimeout(window.hintTimer);
+    if (window.hintFadeTimer) clearTimeout(window.hintFadeTimer);
+    
+    // 3秒后自动隐藏
+    window.hintTimer = setTimeout(function() {
+        hintArea.style.animation = 'slideOutUp 0.3s ease';
+        window.hintFadeTimer = setTimeout(function() {
+            hintArea.style.display = 'none';
+            hintArea.style.animation = '';
+        }, 300);
+    }, 3000);
+}
+
+// 点击弹窗外部关闭
+document.addEventListener('click', function(event) {
+    const optionsModal = document.getElementById('codeOptionsModal');
+    if (event.target === optionsModal) {
+        hideOptions();
+    }
+});
+
+// 打开可视化弹窗
+function openVisualizationModal(){
+const modal=document.getElementById('visualizationModal');
+modal.style.display='block';initArrayVisualization();updateSelection();
+}
+function closeVisualizationModal(){
+const modal=document.getElementById('visualizationModal');
+modal.style.display='none';
+}
+window.onclick=function(event){
+const modal=document.getElementById('visualizationModal');
+if(event.target==modal){closeVisualizationModal();}
+}
+function initArrayVisualization(){
+const twoDimGrid=document.getElementById('twoDimGrid');
+twoDimGrid.innerHTML='';
+for(let i=0;i<rows;i++){
+const row=document.createElement('div');row.className='array-row';
+const rowHeader=document.createElement('div');
+rowHeader.className='array-cell header';rowHeader.textContent=`商品${i+1}`;
+rowHeader.style.fontSize='0.75rem';rowHeader.style.padding='2px';
+row.appendChild(rowHeader);
+for(let j=0;j<cols;j++){
+const cell=document.createElement('div');cell.className='array-cell';
+cell.textContent=`(${i},${j})`;cell.dataset.row=i;cell.dataset.col=j;
+cell.style.fontSize='0.8rem';cell.style.padding='2px';
+cell.addEventListener('click',function(){selectCellByClick(i,j);});
+row.appendChild(cell);
+}
+twoDimGrid.appendChild(row);
+}
+updateOneDimArray();
+}
+function selectCellByClick(row,col){
+selectedRow=row;selectedCol=col;updateSelection();
+}
+function selectCell(){
+const rowInput=parseInt(document.getElementById('rowInput').value);
+const colInput=parseInt(document.getElementById('colInput').value);
+if(rowInput>=0&&rowInput<rows&&colInput>=0&&colInput<cols){
+selectedRow=rowInput;selectedCol=colInput;updateSelection();
+}else{alert('请输入有效的行号和列号（0-4）');}
+}
+function updateSelection(){
+document.getElementById('rowInput').value=selectedRow;
+document.getElementById('colInput').value=selectedCol;
+const cells=document.querySelectorAll('.array-cell');
+cells.forEach(cell=>{
+cell.classList.remove('selected');
+const row=parseInt(cell.dataset.row);const col=parseInt(cell.dataset.col);
+if(row===selectedRow&&col===selectedCol){cell.classList.add('selected');}
+});
+const index=selectedRow*cols+selectedCol;
+document.getElementById('coordRow').textContent=selectedRow;
+document.getElementById('coordCol').textContent=selectedCol;
+document.getElementById('calcFormula').textContent=`${selectedRow}×${cols}+${selectedCol}=${index}`;
+document.getElementById('calcResult').textContent=index;
+updateOneDimArray();
+}
+function updateOneDimArray(){
+const oneDimArray=document.getElementById('oneDimArray');
+oneDimArray.innerHTML='';const index=selectedRow*cols+selectedCol;
+for(let i=0;i<rows*cols;i++){
+const element=document.createElement('div');element.className='one-dim-element';
+if(i===index){element.classList.add('selected');}
+const indexSpan=document.createElement('div');indexSpan.className='one-dim-index';
+indexSpan.textContent=`[${i}]`;
+const valueSpan=document.createElement('div');valueSpan.className='one-dim-value';
+valueSpan.textContent=`(${Math.floor(i/cols)},${i%cols})`;
+valueSpan.style.fontSize='0.75rem';
+element.appendChild(indexSpan);element.appendChild(valueSpan);
+element.addEventListener('click',function(){
+const row=Math.floor(i/cols);const col=i%cols;
+selectedRow=row;selectedCol=col;updateSelection();
+});
+oneDimArray.appendChild(element);
+}
+}
+function startTask(){
+if(!gameStarted){
+gameStarted=true;document.getElementById('nextStepBtn').disabled=false;
+currentStep=1;updateStepDisplay();
+const animationText=document.getElementById('animationText');
+animationText.innerHTML="任务已开始！请完成步骤一的代码填空";
+animationText.style.fontSize="10px";animationText.style.fontWeight="bold";
+animationText.style.color="#4a69bd";
+document.getElementById('progressBar').style.width="10%";
+alert("任务开始！请先完成步骤一的代码填空，然后点击'下一步'继续。");
+}
+}
+function nextStep(){
+if(!gameStarted){alert("请先点击'开始任务'按钮！");return;}
+if(currentStep===1){
+if(blanksFilled<3){alert(`请先完成步骤一的所有代码填空！当前完成${blanksFilled}/3`);return;}
+
+// 先验证步骤一答案
+let step1WrongBlanks = [];
+if(studentAnswers[1] !== correctAnswers[1]) step1WrongBlanks.push(1);
+if(studentAnswers[2] !== correctAnswers[2]) step1WrongBlanks.push(2);
+if(studentAnswers[3] !== correctAnswers[3]) step1WrongBlanks.push(3);
+
+if(step1WrongBlanks.length > 0){
+    const animationText = document.getElementById('animationText');
+    animationText.innerHTML = "❌ 步骤一第" + step1WrongBlanks.join('、') + "个空答案不正确，请修改后重新点击下一步";
+    animationText.style.color = "#e74c3c";
+    
+    step1WrongBlanks.forEach(function(blankNum){
+        const blankElement = document.getElementById('blank' + blankNum);
+        if(blankElement){
+            blankElement.style.borderColor = "#e74c3c";
+            blankElement.style.backgroundColor = "rgba(231,76,60,0.3)";
+        }
+    });
+    return; // 不继续执行
+}
+
+// 步骤一答案正确
+executeStep1();
+currentStep=2;
+updateStepDisplay();
+document.getElementById('progressBar').style.width="50%";
+const animationText=document.getElementById('animationText');
+animationText.innerHTML="步骤一完成！请先完成步骤二的代码填空，然后再次点击'执行步骤二'";
+animationText.style.color="#27ae60";
+}else if(currentStep===2){
+if(blanksFilled<4){alert(`请先完成步骤二的所有代码填空！当前完成${blanksFilled}/4`);return;}
+executeStep2();
+}
+}
+function updateStepDisplay(){
+document.getElementById('step1-box').classList.toggle('active',currentStep===1);
+document.getElementById('step2-box').classList.toggle('active',currentStep===2);
+const nextStepBtn=document.getElementById('nextStepBtn');
+if(currentStep===1){nextStepBtn.innerHTML='<i class="fas fa-forward"></i>下一步';
+}else if(currentStep===2){nextStepBtn.innerHTML='<i class="fas fa-play-circle"></i>执行步骤二';}
+document.getElementById('initial-data').classList.toggle('active',currentStep===0);
+document.getElementById('step1-result').classList.toggle('active',currentStep===1);
+document.getElementById('step2-result').classList.toggle('active',currentStep===2);
+}
+function executeStep1(){
+serialNumberData={};
+for(let i=0;i<a.length;i++){
+if(b[i] in serialNumberData){serialNumberData[b[i]].push(a[i]);
+}else{serialNumberData[b[i]]=[a[i]];}
+}
+let resultHTML='<table class="data-table"><tr><th>流水号</th><th>商品ID</th><th>商品名称</th><th>数量</th></tr>';
+for(const key in serialNumberData){
+const productIds=serialNumberData[key];
+const productNamesList=productIds.map(id=>productNames[id]).join(',');
+resultHTML+=`<tr><td class="serial-number">${key}</td><td>${productIds.join(',')}</td><td>${productNamesList}</td><td>${productIds.length}件</td></tr>`;
+}
+resultHTML+='</table>';
+resultHTML+=`<div style="background-color:#ffeaa7;padding:4px;border-radius:3px;margin-top:6px;border-left:2px solid #fdcb6e;font-size:0.7rem;">
+<h4 style="margin:0 0 3px 0;"><i class="fas fa-lightbulb"></i>步骤一完成！</h4>
+<p style="margin:1px 0;">已成功将流水号相同的商品分组，共${Object.keys(serialNumberData).length}个流水号。</p></div>`;
+document.getElementById('step1-result-content').innerHTML=resultHTML;
+showGroupingAnimation();
+
+// 显示步骤二
+document.getElementById('step2-box').style.display = 'block';
+}
+function executeStep2(){
+const animationText = document.getElementById('animationText');
+
+// 检查答案是否正确
+let wrongBlanks = [];
+for(let i=1;i<=4;i++){
+if(studentAnswers[i] !== correctAnswers[i]){
+wrongBlanks.push(i);
+}
+}
+
+if(wrongBlanks.length !== 0){
+// 有错误，不执行步骤二
+animationText.innerHTML = "❌ 第" + wrongBlanks.join('、') + "个空答案不正确，请修改后重新点击执行步骤二";
+animationText.style.color = "#e74c3c";
+document.getElementById('nextStepBtn').disabled = false;
+
+// 先清除之前的错误标记
+for(let i=1;i<=4;i++){
+const blankElement = document.getElementById('blank' + i);
+if(blankElement){
+blankElement.style.borderColor = "";
+blankElement.style.backgroundColor = "";
+}
+}
+
+// 标记错误的空并添加抖动动画
+wrongBlanks.forEach(function(blankNum){
+const blankElement = document.getElementById('blank' + blankNum);
+if(blankElement){
+blankElement.style.borderColor = "#e74c3c";
+blankElement.style.backgroundColor = "rgba(231,76,60,0.3)";
+// 添加抖动动画
+blankElement.style.animation = 'shake 0.5s ease-in-out';
+setTimeout(function(){
+blankElement.style.animation = '';
+}, 500);
+}
+});
+
+// 弹出提示框提醒用户
+alert("😅 发现错误答案！\n\n第" + wrongBlanks.join('、') + "个空的答案不正确，请修改后重新尝试。");
+
+return; // 不执行步骤二
+}
+
+// 所有答案都正确，执行步骤二
+console.log('开始执行步骤二的核心逻辑');
+incidenceTimes = new Array(m*m+1).fill(0);
+for(const key in serialNumberData){
+const products = serialNumberData[key];
+for(let i=0;i<products.length-1;i++){
+for(let j=i+1;j<products.length;j++){
+const product1 = products[i];
+const product2 = products[j];
+const minProduct = Math.min(product1, product2);
+const maxProduct = Math.max(product1, product2);
+const index = (minProduct-1)*m + maxProduct;
+incidenceTimes[index] += 1;
+}
+}
+}
+console.log('步骤二核心逻辑执行完成，准备显示结果');
+showIncidenceResults();
+
+// 显示原有的完成任务区域
+var completeArea = document.getElementById('completeTaskArea');
+if (completeArea) {
+    completeArea.style.display = 'block';
+    console.log('完成任务区域已显示');
+}
+
+alert('🎉 任务完成！请点击底部的绿色按钮返回实验操作页面。');
+}
+function showGroupingAnimation(){
+const animationArea=document.getElementById('animationArea');
+animationArea.innerHTML='';
+const groups={'b01':[1,2,4,3],'b02':[5,4,1],'b03':[4,5,1,3],'b04':[5,3,4],'b05':[5,1,2,4]};
+let leftPos=5;
+for(const serial in groups){
+const serialLabel=document.createElement('div');
+serialLabel.className='product-item';serialLabel.style.backgroundColor='#4a69bd';
+serialLabel.style.left=`${leftPos}%`;serialLabel.style.top='8px';
+serialLabel.textContent=serial;serialLabel.style.width='25px';
+serialLabel.style.height='15px';serialLabel.style.borderRadius='6px';
+serialLabel.style.fontSize='8px';animationArea.appendChild(serialLabel);
+const products=groups[serial];
+for(let i=0;i<products.length;i++){
+const product=document.createElement('div');product.className='product-item';
+product.style.left=`${leftPos+i*7}%`;product.style.top='35px';
+product.textContent=products[i];
+const colors=['#e74c3c','#9b59b6','#3498db','#f39c12','#27ae60'];
+product.style.backgroundColor=colors[products[i]-1];
+product.style.fontSize='8px';product.style.width='22px';
+product.style.height='22px';animationArea.appendChild(product);
+}
+leftPos+=16;
+}
+}
+function showIncidenceResults(){
+let resultsHTML='<table class="data-table"><tr><th>商品对</th><th>商品名称</th><th>索引</th><th>关联次数</th></tr>';
+let associations=[];
+for(let i=1;i<=m;i++){
+for(let j=1;j<=m;j++){
+if(i===j)continue;const index=(i-1)*m+j;
+if(incidenceTimes[index]>0){
+const minProduct=Math.min(i,j);const maxProduct=Math.max(i,j);
+const sortedIndex=(minProduct-1)*m+maxProduct;
+const existingIndex=associations.findIndex(a=>(a.i===minProduct&&a.j===maxProduct));
+if(existingIndex===-1){
+associations.push({i:minProduct,j:maxProduct,index:sortedIndex,count:incidenceTimes[index]});
+}else{associations[existingIndex].count+=incidenceTimes[index];}
+}
+}
+}
+associations.sort((a,b)=>b.count-a.count);
+associations.forEach(assoc=>{
+resultsHTML+=`<tr><td><span class="product-id">(${assoc.i},${assoc.j})</span></td><td>${productNames[assoc.i]}&${productNames[assoc.j]}</td><td>${assoc.index}</td><td class="incidence">${assoc.count}次</td></tr>`;
+});
+if(associations.length===0){resultsHTML+='<tr><td colspan="4">未发现商品关联</td></tr>';}
+resultsHTML+='</table>';
+if(associations.length>0){
+const topAssoc=associations[0];const topCount=topAssoc.count;
+const topAssociations=associations.filter(a=>a.count===topCount);
+resultsHTML+=`<div style="background-color:#ffeaa7;padding:4px;border-radius:3px;margin-top:6px;border-left:2px solid #fdcb6e;font-size:0.7rem;">
+<h4 style="margin:0 0 3px 0;"><i class="fas fa-trophy"></i>最高关联商品对：</h4>`;
+if(topAssociations.length===1){
+resultsHTML+=`<p style="margin:1px 0;"><strong>商品对：</strong>${productNames[topAssoc.i]}和${productNames[topAssoc.j]}</p>
+<p style="margin:1px 0;"><strong>关联次数：</strong><span class="incidence">${topAssoc.count}次</span></p>`;
+}else{
+resultsHTML+=`<p style="margin:1px 0;"><strong>有${topAssociations.length}对商品关联次数并列最高：</strong></p>`;
+topAssociations.forEach(assoc=>{
+resultsHTML+=`<p style="margin:0.5px 0;">-${productNames[assoc.i]}和${productNames[assoc.j]}：<span class="incidence">${assoc.count}次</span></p>`;
+});
+}
+resultsHTML+=`<p style="margin:1px 0;"><strong>业务建议：</strong>这些商品经常被一起购买，可以考虑将它们摆放在相邻货架。</p></div>`;
+}
+document.getElementById('step2-result-content').innerHTML=resultsHTML;
+}
+function resetGame(){
+gameStarted=false;currentStep=0;blanksFilled=0;
+document.getElementById('step1-box').classList.remove('active');
+document.getElementById('step2-box').classList.remove('active');
+
+// 重置空白区域
+for(let i=1;i<=4;i++){
+if(document.getElementById(`blank${i}`)){
+document.getElementById(`blank${i}`).innerHTML='点击选择代码';
+document.getElementById(`blank${i}`).className='blank';
+}
+}
+
+// 清空学生答案
+studentAnswers[1]='';studentAnswers[2]='';studentAnswers[3]='';studentAnswers[4]='';
+
+document.getElementById('step1-result-content').innerHTML='';
+document.getElementById('step2-result-content').innerHTML='';
+document.getElementById('initial-data').classList.add('active');
+document.getElementById('step1-result').classList.remove('active');
+document.getElementById('step2-result').classList.remove('active');
+document.getElementById('animationArea').innerHTML='<div id="animationText">等待运行...</div>';
+document.getElementById('progressBar').style.width="0%";
+document.getElementById('nextStepBtn').disabled=true;
+
+// 隐藏完成任务按钮
+document.getElementById('completeTaskArea').style.display='none';
+
+// 隐藏步骤二
+document.getElementById('step2-box').style.display='none';
+
+const animationText=document.getElementById('animationText');
+animationText.style.fontSize="10px";animationText.style.fontWeight="normal";
+animationText.style.color="#333";serialNumberData={};incidenceTimes=[];
+selectedRow=2;selectedCol=3;alert("游戏已重置！请点击'开始任务'重新开始。");
+}
+
+// 完成任务，跳转到实验操作
+function completeTask(){
+    try{
+        const saved=localStorage.getItem('currentStudent');
+        const userData=saved?JSON.parse(saved):{};
+        if(!userData.taskStatus)userData.taskStatus={};
+        if(!userData.taskProgress)userData.taskProgress={};
+        userData.taskStatus.countAssoc='completed';
+        userData.taskProgress.countAssoc=100;
+        localStorage.setItem('currentStudent',JSON.stringify(userData));
+    }catch(e){
+        console.log('localStorage不可用，跳过状态保存');
+    }
+    
+    // 向父页面发送任务完成消息（通过postMessage）
+    try {
+        if (window.parent && window.parent !== window) {
+            window.parent.postMessage({
+                type: 'taskComplete',
+                taskKey: 'countAssoc',
+                correctCount: 4,
+                totalQuestions: 4
+            }, '*');
+        }
+    } catch(e) {
+        console.log('发送postMessage失败:', e);
+    }
+    
+    // 使用URL参数传递任务完成状态
+    window.location.href='experiment.html?task1Complete=true';
+}
+document.addEventListener('DOMContentLoaded',function(){
+    // 页面加载完成后，确保完成任务区域存在
+    var area = document.getElementById('completeTaskArea');
+    if(!area){
+        console.log('completeTaskArea 元素不存在，创建备用元素');
+        var newArea = document.createElement('div');
+        newArea.id = 'completeTaskArea';
+        newArea.innerHTML = `
+            <div style="margin-top:10px;background-color:#e8f5e9;border-radius:12px;border:2px solid #4caf50;padding:15px 25px;text-align:center;box-shadow:0 4px 15px rgba(76,175,80,0.25);display:none;">
+                <h4 style="margin:0 0 8px 0;color:#2e7d32;font-size:1.15rem;font-weight:bold;">→ 继续下一个任务</h4>
+                <p style="margin:0 0 12px 0;font-size:0.85rem;color:#388e3c;">已完成关联次数统计！点击下方按钮跳转到下一个环节</p>
+                <button onclick="completeTask()" style="background:linear-gradient(135deg,#4caf50,#45a049);color:white;border:none;padding:10px 32px;border-radius:8px;font-size:1rem;font-weight:bold;cursor:pointer;box-shadow:0 4px 12px rgba(76,175,80,0.5);transition:all 0.3s;">✓ 我已完成此任务，跳转到下一个环节</button>
+            </div>
+        `;
+        var runtimeSection = document.querySelector('.runtime-section');
+        if(runtimeSection){
+            runtimeSection.appendChild(newArea);
+            console.log('备用完成任务区域已创建');
+        }
+    }
+});
+</script>
+</body>
+</html>

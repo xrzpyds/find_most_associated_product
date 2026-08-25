@@ -1,0 +1,2709 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据挖掘探究实验——寻找关联次数最多的商品</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* 样式部分保持不变 - 添加浏览器兼容前缀 */
+        * { -webkit-box-sizing: border-box; -moz-box-sizing: border-box; box-sizing: border-box; }
+        body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+        
+        .simplified-stats {
+            display: none;
+            background-color: #ffefd6;
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+            border: 4px solid #ffd166;
+        }
+        
+        .simplified-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+            font-size: 0.9rem;
+        }
+        
+        .simplified-table th, .simplified-table td {
+            border: 2px solid #ffd166;
+            padding: 8px;
+            text-align: center;
+        }
+        
+        .simplified-table th {
+            background-color: #ffd166;
+            color: #073b4c;
+            font-weight: bold;
+        }
+        
+        .simplified-table .highlight-cell {
+            background-color: rgba(6, 214, 160, 0.3);
+            font-weight: bold;
+        }
+        
+        .quick-select-panel {
+            display: none;
+            background-color: #e9f7fe;
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+            border: 4px solid #118ab2;
+        }
+        
+        .quick-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 15px 0;
+            justify-content: center;
+        }
+        
+        .quick-btn {
+            padding: 10px 15px;
+            background-color: #118ab2;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .quick-btn:hover {
+            background-color: #0d7799;
+            transform: scale(1.05);
+        }
+        
+        .quick-btn.disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+        
+        .quick-btn.disabled:hover {
+            transform: none;
+            background-color: #cccccc;
+        }
+        
+        .distractor-btn {
+            background-color: #9d4edd;
+        }
+        
+        .distractor-btn:hover {
+            background-color: #8a3dcc;
+        }
+        
+        .distractor-btn.disabled {
+            background-color: #cccccc;
+        }
+        
+        .auto-complete-btn {
+            background-color: #06d6a0;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-top: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .auto-complete-btn:hover {
+            background-color: #05b586;
+            transform: scale(1.05);
+        }
+        
+        .auto-complete-btn.disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+        
+        .auto-complete-btn.disabled:hover {
+            transform: none;
+            background-color: #cccccc;
+        }
+        
+        .simplified-example {
+            display: none;
+            background-color: rgba(6, 214, 160, 0.1);
+            border-radius: 15px;
+            padding: 15px;
+            margin: 15px 0;
+            border: 3px dashed #06d6a0;
+        }
+        
+        .current-task {
+            background-color: rgba(255, 107, 107, 0.1);
+            border-radius: 10px;
+            padding: 15px;
+            margin: 10px 0;
+            border: 2px solid #ff6b6b;
+            font-weight: bold;
+        }
+        
+        .array-explanation {
+            background-color: rgba(255, 107, 107, 0.1);
+            border-radius: 10px;
+            padding: 10px;
+            margin: 10px 0;
+            border-left: 4px solid #ef476f;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .array-explanation-icon {
+            background-color: #ef476f;
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+        
+        .confusion-alert {
+            background-color: rgba(255, 209, 102, 0.2);
+            border-radius: 10px;
+            padding: 10px;
+            margin: 10px 0;
+            border: 2px dashed #ffd166;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .confusion-alert-icon {
+            background-color: #ffd166;
+            color: #073b4c;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+        
+        /* 其他样式保持不变 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Comic Sans MS', 'Segoe UI', sans-serif;
+        }
+        
+        body {
+            background-color: #f0f9ff;
+            background-image: 
+                radial-gradient(#b8e1ff 2px, transparent 2px),
+                radial-gradient(#d4f0ff 1px, transparent 1px);
+            background-size: 40px 40px, 20px 20px;
+            background-position: 0 0, 20px 20px;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            animation: fadeIn 1s ease-out;
+        }
+        
+        h1 {
+            color: #ff6b6b;
+            font-size: 2.8rem;
+            text-shadow: 3px 3px 0 #ffd166;
+            margin-bottom: 10px;
+            letter-spacing: 2px;
+        }
+        
+        .subtitle {
+            color: #06d6a0;
+            font-size: 1.5rem;
+            font-weight: bold;
+            background-color: rgba(255, 255, 255, 0.8);
+            display: inline-block;
+            padding: 8px 20px;
+            border-radius: 30px;
+            border: 3px dashed #06d6a0;
+        }
+        
+        /* 修改游戏容器 - 现在有两列布局 */
+        .game-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+        
+        /* 左侧列容器 */
+        .left-column {
+            flex: 1;
+            min-width: 350px;
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+        
+        /* 右侧列容器 */
+        .right-column {
+            flex: 1.5;
+            min-width: 350px;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* 左侧上方 - 超市购物区 */
+        .main-scene {
+            background-color: #fff;
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            border: 8px solid #ffd166;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        /* 左侧下方 - 算法解析 */
+        .algorithm-explanation {
+            background-color: #fff;
+            border-radius: 20px;
+            padding: 25px;
+            border: 8px solid #118ab2;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            flex: 1; /* 使算法解析区域填充剩余空间 */
+        }
+        
+        .stats-panel {
+            background-color: #fff;
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            border: 8px solid #06d6a0;
+            height: 100%; /* 让右侧面板填充整个列的高度 */
+        }
+        
+        .section-title {
+            font-size: 1.8rem;
+            color: #118ab2;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 4px dotted #ffd166;
+            text-align: center;
+        }
+        
+        /* 调整超市区域 */
+        .supermarket {
+            position: relative;
+            height: 320px; /* 保持较小高度 */
+            background-color: #e9f7fe;
+            border-radius: 15px;
+            overflow: hidden;
+            border: 5px solid #a2d2ff;
+        }
+        
+        .shopping-cart {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 120px;
+            height: 80px;
+            background-color: #ff9e6d;
+            border-radius: 10px 10px 5px 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+            border: 4px solid #ff7b3d;
+            z-index: 10;
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+        
+        .shopping-cart.hidden {
+            opacity: 0;
+            transform: scale(0);
+            pointer-events: none;
+        }
+        
+        .cart-icon {
+            color: white;
+            font-size: 2rem;
+        }
+        
+        .cart-count {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            background-color: #ef476f;
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+            border: 3px solid white;
+        }
+        
+        /* 调整顾客容器 - 保持较小尺寸 */
+        .customers-container {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 15px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        
+        /* 调整顾客卡片 - 保持较小尺寸 */
+        .customer {
+            width: 110px;
+            text-align: center;
+            position: relative;
+            transition: transform 0.3s;
+        }
+        
+        .customer:hover {
+            transform: translateY(-5px);
+        }
+        
+        .customer-avatar {
+            width: 65px;
+            height: 65px;
+            border-radius: 50%;
+            margin: 0 auto 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            color: white;
+            border: 3px solid white;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+        
+        .customer-name {
+            font-weight: bold;
+            margin-bottom: 4px;
+            color: #073b4c;
+            font-size: 0.9rem;
+        }
+        
+        .customer-tip {
+            font-size: 0.8rem;
+            background-color: #fff;
+            padding: 6px;
+            border-radius: 8px;
+            border: 2px dashed #06d6a0;
+            position: relative;
+            min-height: 65px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .customer-tip:before {
+            content: "";
+            position: absolute;
+            top: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-left: 8px solid transparent;
+            border-right: 8px solid transparent;
+            border-bottom: 8px solid #06d6a0;
+        }
+        
+        .stats-display {
+            background-color: #e9f7fe;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 25px;
+            border: 4px solid #a2d2ff;
+            overflow-y: auto;
+        }
+        
+        .task-instruction {
+            background-color: #ffefd6;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 25px;
+            border: 4px solid #ffd166;
+            font-size: 1.2rem;
+            line-height: 1.5;
+            position: relative;
+        }
+        
+        .instruction-icon {
+            position: absolute;
+            top: -20px;
+            left: -20px;
+            background-color: #ef476f;
+            color: white;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            border: 4px solid white;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+        }
+        
+        .code-example {
+            background-color: #073b4c;
+            color: #06d6a0;
+            border-radius: 10px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            margin: 15px 0;
+            border-left: 5px solid #06d6a0;
+            overflow-x: auto;
+        }
+        
+        .control-panel {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 25px;
+        }
+        
+        .btn {
+            padding: 15px 25px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        .btn-start {
+            background-color: #06d6a0;
+            color: white;
+        }
+        
+        .btn-start:hover {
+            background-color: #05b586;
+            transform: scale(1.05);
+        }
+        
+        .btn-reset {
+            background-color: #ffd166;
+            color: #073b4c;
+        }
+        
+        .btn-reset:hover {
+            background-color: #ffbf3d;
+            transform: scale(1.05);
+        }
+        
+        .btn-next {
+            background-color: #118ab2;
+            color: white;
+        }
+        
+        .btn-next:hover {
+            background-color: #0d7799;
+            transform: scale(1.05);
+        }
+        
+        .btn-show-result {
+            background: linear-gradient(135deg, #9d4edd 0%, #7b2cbf 100%);
+            color: white;
+            padding: 15px 35px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            border-radius: 50px;
+            box-shadow: 0 6px 20px rgba(157, 78, 221, 0.5);
+            animation: pulse 1s infinite;
+            min-width: 200px;
+            align-items: center;
+            gap: 10px;
+            z-index: 9999;
+            position: relative;
+        }
+        
+        .btn-show-result:hover {
+            background: linear-gradient(135deg, #8a3dcc 0%, #6a1caf 100%);
+            transform: scale(1.08);
+            box-shadow: 0 8px 25px rgba(157, 78, 221, 0.6);
+        }
+        
+        .item {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            color: white;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+            cursor: pointer;
+            transition: all 0.3s;
+            z-index: 5;
+        }
+        
+        .item:hover {
+            transform: scale(1.2);
+            z-index: 20;
+        }
+        
+        .item-count {
+            position: absolute;
+            bottom: -8px;
+            right: -8px;
+            background-color: #ef476f;
+            color: white;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1rem;
+            border: 2px solid white;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+        }
+        
+        .selected {
+            border: 5px solid #ffd166;
+            box-shadow: 0 0 20px #ffd166, 0 0 30px rgba(255, 209, 102, 0.5);
+        }
+        
+        .frequency-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 0.85rem;
+        }
+        
+        .frequency-table th, .frequency-table td {
+            border: 2px solid #a2d2ff;
+            padding: 6px 4px;
+            text-align: center;
+            white-space: nowrap;
+        }
+        
+        .frequency-table th {
+            background-color: #a2d2ff;
+            color: #073b4c;
+            font-size: 0.9rem;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        
+        .frequency-table tr:nth-child(even) {
+            background-color: #f0f9ff;
+        }
+        
+        .highlight {
+            background-color: #ffd166 !important;
+            font-weight: bold;
+            animation: pulse 1.5s infinite;
+        }
+        
+        .result-message {
+            text-align: center;
+            font-size: 1.3rem;
+            color: #ef476f;
+            margin: 20px 0;
+            padding: 15px;
+            background-color: rgba(255, 255, 255, 0.9);
+            border-radius: 15px;
+            border: 4px solid #ef476f;
+            display: none;
+        }
+        
+        /* 算法解析样式调整 */
+        .algorithm-explanation .section-title {
+            font-size: 1.6rem; /* 稍微小一点的标题 */
+            margin-bottom: 15px;
+        }
+        
+        .algorithm-explanation p {
+            margin-bottom: 15px;
+            line-height: 1.6;
+        }
+        
+        .algorithm-explanation ul {
+            margin-left: 20px;
+            margin-top: 10px;
+            line-height: 1.6;
+        }
+        
+        .algorithm-explanation li {
+            margin-bottom: 8px;
+        }
+        
+        .step-indicator {
+            display: flex;
+            justify-content: space-between;
+            margin: 20px 0;
+            position: relative;
+        }
+        
+        .step {
+            width: 100px;
+            text-align: center;
+            position: relative;
+            z-index: 2;
+        }
+        
+        .step-circle {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background-color: #e0e0e0;
+            color: #999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin: 0 auto 10px;
+            border: 4px solid white;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.1);
+        }
+        
+        .step.active .step-circle {
+            background-color: #06d6a0;
+            color: white;
+            animation: pulse 2s infinite;
+        }
+        
+        .step.completed .step-circle {
+            background-color: #118ab2;
+            color: white;
+        }
+        
+        .step-line {
+            position: absolute;
+            top: 25px;
+            left: 75px;
+            right: 75px;
+            height: 8px;
+            background-color: #e0e0e0;
+            z-index: 1;
+        }
+        
+        .step-line-fill {
+            position: absolute;
+            top: 25px;
+            left: 75px;
+            height: 8px;
+            background-color: #06d6a0;
+            z-index: 1;
+            width: 0;
+            transition: width 0.5s ease;
+        }
+        
+        .step-text {
+            font-weight: bold;
+            color: #666;
+            font-size: 0.9rem;
+        }
+        
+        .active .step-text {
+            color: #06d6a0;
+        }
+        
+        .completion-message {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(255, 255, 255, 0.95);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            text-align: center;
+            z-index: 100;
+            display: none;
+            border: 6px solid #ffd166;
+            max-width: 500px;
+            width: 90%;
+        }
+        
+        .completion-message h3 {
+            color: #06d6a0;
+            font-size: 2rem;
+            margin-bottom: 20px;
+        }
+        
+        .completion-message p {
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+            line-height: 1.6;
+        }
+        
+        .close-message {
+            margin-top: 20px;
+            padding: 12px 35px;
+            background-color: #ef476f;
+            color: white;
+            border: none;
+            border-radius: 30px;
+            font-size: 1.2rem;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 4px 15px rgba(239, 71, 111, 0.4);
+            animation: pulse 1s infinite;
+            min-width: 180px;
+            transition: all 0.3s ease;
+        }
+        
+        .close-message:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 20px rgba(239, 71, 111, 0.5);
+        }
+        
+        .operation-hint {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(255, 255, 255, 0.9);
+            padding: 10px 20px;
+            border-radius: 30px;
+            border: 3px dashed #06d6a0;
+            font-weight: bold;
+            color: #118ab2;
+            text-align: center;
+            z-index: 10;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            animation: bounce 2s infinite;
+            transition: opacity 0.5s ease;
+        }
+        
+        .operation-hint.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        .countdown-timer {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background-color: rgba(239, 71, 111, 0.9);
+            color: white;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            font-weight: bold;
+            border: 4px solid white;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+            z-index: 10;
+            display: none;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background-color: #e0e0e0;
+            border-radius: 10px;
+            margin-top: 15px;
+            overflow: hidden;
+            display: none;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background-color: #06d6a0;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        
+        .progress-text {
+            text-align: center;
+            margin-top: 5px;
+            font-size: 0.9rem;
+            color: #666;
+            display: none;
+        }
+        
+        .array-display {
+            background-color: #073b4c;
+            border-radius: 10px;
+            padding: 15px;
+            margin: 15px 0;
+            overflow-x: auto;
+            border-left: 5px solid #06d6a0;
+            font-size: 0.9rem;
+        }
+        
+        .compact-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 0 auto;
+            font-size: 0.8rem;
+        }
+        
+        .compact-table th, .compact-table td {
+            padding: 4px 3px;
+            text-align: center;
+            border: 1px solid #06d6a0;
+            min-width: 40px;
+            max-width: 50px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        .compact-table th {
+            background-color: #118ab2;
+            color: white;
+            font-weight: bold;
+            position: sticky;
+            top: 0;
+        }
+        
+        .compact-table td {
+            background-color: #073b4c;
+            color: #06d6a0;
+            font-weight: bold;
+        }
+        
+        .compact-table .header-cell {
+            background-color: #118ab2;
+            color: white;
+            font-weight: bold;
+        }
+        
+        .compact-table .max-cell {
+            background-color: #ef476f;
+            color: white;
+            animation: maxPulse 1.5s infinite;
+        }
+        
+        .compact-table .highlight-cell {
+            background-color: #ffd166;
+            color: #073b4c;
+        }
+        
+        .compact-table .symmetry-cell {
+            background-color: rgba(255, 209, 102, 0.2);
+            color: #ffd166;
+            border: 1px dashed #ffd166;
+        }
+        
+        .compact-table .symmetry-text {
+            color: #ffd166;
+            font-size: 0.7rem;
+        }
+        
+        .customer-status {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background-color: rgba(6, 214, 160, 0.9);
+            color: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            z-index: 10;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+            display: none;
+        }
+        
+        .pause-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(255, 255, 255, 0.95);
+            padding: 20px 30px;
+            border-radius: 15px;
+            border: 4px solid #ffd166;
+            text-align: center;
+            z-index: 20;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.3);
+            display: none;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #118ab2;
+            max-width: 400px;
+        }
+        
+        .pause-countdown {
+            font-size: 2rem;
+            color: #ef476f;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        @keyframes maxPulse {
+            0% { transform: scale(1); background-color: #ef476f; }
+            50% { transform: scale(1.05); background-color: #ff6b6b; }
+            100% { transform: scale(1); background-color: #ef476f; }
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: translateX(-50%) translateY(0); }
+            50% { transform: translateX(-50%) translateY(-5px); }
+        }
+        
+        @keyframes highlight {
+            0% { background-color: #ffd166; }
+            50% { background-color: #ffefd6; }
+            100% { background-color: #ffd166; }
+        }
+        
+        .highlight-instruction {
+            animation: highlight 2s infinite;
+            padding: 15px;
+            border-radius: 10px;
+        }
+        
+        .item-flash {
+            animation: flash 0.8s ease;
+        }
+        
+        @keyframes flash {
+            0% { transform: scale(1); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2); }
+            50% { transform: scale(1.5); box-shadow: 0 0 20px currentColor, 0 0 30px rgba(255, 255, 255, 0.8); }
+            100% { transform: scale(1); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2); }
+        }
+        
+        .item-bounce {
+            animation: bounceItem 0.8s ease;
+        }
+        
+        @keyframes bounceItem {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-15px); }
+        }
+        
+        .customer-highlight {
+            animation: customerHighlight 1s ease;
+        }
+        
+        @keyframes customerHighlight {
+            0% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0); }
+        }
+        
+        @media (max-width: 1100px) {
+            .game-container {
+                flex-direction: column;
+            }
+            
+            .left-column, .right-column {
+                width: 100%;
+            }
+            
+            .compact-table {
+                font-size: 0.7rem;
+            }
+            
+            .compact-table th, .compact-table td {
+                padding: 3px 2px;
+                min-width: 35px;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .customers-container {
+                justify-content: center;
+            }
+            
+            .customer {
+                width: 100px;
+            }
+            
+            .customer-avatar {
+                width: 55px;
+                height: 55px;
+                font-size: 1.8rem;
+            }
+            
+            .customer-tip {
+                font-size: 0.7rem;
+                min-height: 55px;
+            }
+            
+            .step {
+                width: 70px;
+            }
+            
+            .step-line {
+                left: 60px;
+                right: 60px;
+            }
+            
+            .step-line-fill {
+                left: 60px;
+            }
+            
+            .item {
+                width: 50px;
+                height: 50px;
+                font-size: 1.6rem;
+            }
+            
+            .compact-table {
+                font-size: 0.65rem;
+            }
+            
+            .compact-table th, .compact-table td {
+                padding: 2px 1px;
+                min-width: 30px;
+            }
+            
+            .control-panel {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .btn {
+                width: 100%;
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><i class="fas fa-shopping-cart"></i> 实验设计：抽象核心模型，开展逻辑仿真</h1>
+            <p class="subtitle">寻找最常一起购买的两个商品</p>
+        </header>
+        
+        <!-- 步骤指示器 -->
+        <div class="step-indicator">
+            <div class="step active" id="step1">
+                <div class="step-circle">1</div>
+                <div class="step-text">示例学习</div>
+            </div>
+            <div class="step" id="step2">
+                <div class="step-circle">2</div>
+                <div class="step-text">快速统计</div>
+            </div>
+            <div class="step" id="step3">
+                <div class="step-circle">3</div>
+                <div class="step-text">分析结果</div>
+            </div>
+            <div class="step" id="step4">
+                <div class="step-circle">4</div>
+                <div class="step-text">查看结论</div>
+            </div>
+            <div class="step-line"></div>
+            <div class="step-line-fill" id="stepLineFill"></div>
+        </div>
+        
+        <div class="game-container">
+            <!-- 左侧列 -->
+            <div class="left-column">
+                <!-- 上方：超市购物区 -->
+                <div class="main-scene">
+                    <h2 class="section-title">超市购物区</h2>
+                    <div class="supermarket" id="supermarket">
+                        <!-- 商品将通过JS动态生成 -->
+                        
+                        <!-- 注意：这里已经删除了小购物车图标和操作提示 -->
+                        
+                        <div class="countdown-timer" id="countdownTimer">10</div>
+                        <div class="customer-status" id="customerStatus">正在分析：小明的购物车</div>
+                    </div>
+                    
+                    <div class="customers-container">
+                        <!-- 顾客信息将通过JS动态生成 -->
+                    </div>
+                </div>
+                
+                <!-- 下方：算法解析 -->
+                <div class="algorithm-explanation">
+                    <h2 class="section-title">算法思想解析</h2>
+                    <p>本游戏展示了<strong>使用一维数组统计商品关联</strong>的算法思想，这是基础数据统计的核心概念。</p>
+                    <div class="code-example" style="font-size: 0.9rem;">
+                        // 伪代码示例：<br>
+                        // 初始化商品组合数组，长度为商品数量×商品数量<br>
+                        组合数组 = 新数组[商品数量×商品数量]<br>
+                        对于每个顾客的购物车：<br>
+                        &nbsp;&nbsp;对于购物车中的每对商品(i,j)：<br>
+                        &nbsp;&nbsp;&nbsp;&nbsp;// 只统计 i≤j 的情况，避免重复计数<br>
+                        &nbsp;&nbsp;&nbsp;&nbsp;如果 i ≤ j:<br>
+                        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;索引 = i × 商品数量 + j<br>
+                        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;组合数组[索引]++<br>
+                        找出组合数组中最大的值<br>
+                        输出对应的商品组合
+                    </div>
+                    <p><strong>关键算法概念：</strong>商品组合是无序的，即"牛奶+果汁"与"果汁+牛奶"是同一个组合。因此我们只统计上三角矩阵，避免重复计数。</p>
+                    <p>在实际应用中，这种算法可以用于：</p>
+                    <ul>
+                        <li>超市商品摆放优化（将常一起购买的商品放在相邻位置）</li>
+                        <li>电商网站推荐系统（"买了这个商品的人也买了..."）</li>
+                        <li>市场营销策略（捆绑销售促销）</li>
+                        <li>学生学习一维数组的应用场景</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <!-- 右侧列 -->
+            <div class="right-column">
+                <div class="stats-panel">
+                    <h2 class="section-title">统计与分析</h2>
+                    
+                    <div class="task-instruction" id="taskInstruction">
+                        <div class="instruction-icon">💡</div>
+                        <div id="instructionContent">
+                            <p>👋 欢迎来到算法超市！</p>
+                            <p>我们将通过一个简单的示例学习如何使用一维数组统计商品关联。</p>
+                            <p class="highlight-instruction">点击"开始示例学习"按钮，观察算法如何工作！</p>
+                        </div>
+                    </div>
+                    
+                    <!-- 简化示例展示 -->
+                    <div class="simplified-example" id="simplifiedExample">
+                        <h3 style="color: #06d6a0; text-align: center; margin-bottom: 10px;">示例：小明的购物车分析</h3>
+                        <p>小明购买了：<strong id="exampleCartItems" style="color: #ef476f;">牛奶、面包、鸡蛋、苹果、果汁</strong></p>
+                        <p>所有商品组合及出现次数：</p>
+                        <table class="simplified-table" id="exampleTable">
+                            <thead>
+                                <tr>
+                                    <th>商品组合</th>
+                                    <th>出现次数</th>
+                                    <th>算法操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="exampleTableBody">
+                                <!-- 示例数据将通过JS动态生成 -->
+                            </tbody>
+                        </table>
+                        <p style="margin-top: 10px; font-size: 0.9rem; color: #666; text-align: center;">
+                            💡 算法会对购物车中的每对商品组合，在对应的一维数组位置增加计数
+                        </p>
+                        
+                        <!-- 数组对称性说明 -->
+                        <div class="array-explanation">
+                            <div class="array-explanation-icon">!</div>
+                            <div>
+                                <strong>重要算法概念：</strong> 商品组合的顺序不影响统计！<br>
+                                <span style="color: #06d6a0;">牛奶+果汁 和 果汁+牛奶 是同一个组合，只统计一次！</span><br>
+                                在一维数组中，我们只统计 i≤j 的部分（表格的右上三角区域）。
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 快速统计面板 -->
+                    <div class="quick-select-panel" id="quickSelectPanel">
+                        <h3 style="color: #118ab2; text-align: center; margin-bottom: 15px;">快速统计练习</h3>
+                        <div class="current-task" id="currentTask">
+                            当前任务：请统计 <span id="currentCustomerName" style="color: #ef476f;">小红</span> 购物车中的商品组合
+                        </div>
+                        
+                        <div style="text-align: center; margin: 15px 0;">
+                            <p>购物车内容：<span id="currentCartItems" style="font-weight: bold; color: #06d6a0;"></span></p>
+                            <p>请选择正确的商品组合（注意：有些是干扰项！）：</p>
+                        </div>
+                        
+                        <!-- 混淆项提示 -->
+                        <div class="confusion-alert" id="confusionAlert">
+                            <div class="confusion-alert-icon">?</div>
+                            <div>
+                                <strong>注意：</strong> 在下面的按钮中，有 <span style="color: #ef476f; font-weight: bold;">2个干扰项</span> 并不在购物车中！<br>
+                                请仔细思考哪些组合是真实存在的。
+                            </div>
+                        </div>
+                        
+                        <div class="quick-buttons" id="quickButtons">
+                            <!-- 快速选择按钮将通过JS动态生成 -->
+                        </div>
+                        
+                        <div style="margin-top: 20px; text-align: center;">
+                            <button class="auto-complete-btn" id="autoCompleteBtn">
+                                <i class="fas fa-bolt"></i> 自动完成此顾客统计
+                            </button>
+                            <button class="btn btn-next" id="nextCustomerBtn" style="margin-top: 10px;">
+                                <i class="fas fa-user-check"></i> 完成此顾客，继续下一个
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="stats-display">
+                        <h3><i class="fas fa-chart-bar"></i> 商品关联频率统计</h3>
+                        
+                        <!-- 一维数组展示 -->
+                        <div class="code-example" style="font-size: 0.9rem;">
+                            // 算法思想：使用一维数组统计商品组合<br>
+                            // 1. 创建商品组合数组，初始值为0<br>
+                            // 2. 遍历每个顾客的购物车<br>
+                            // 3. 对购物车中的每对商品组合，数组对应位置加1<br>
+                            // 4. 找出数组中最大的值，即为最常一起购买的商品组合
+                        </div>
+                        
+                        <div class="array-display" id="arrayDisplay">
+                            <h4 style="color: #06d6a0; margin-bottom: 10px;">商品组合频率表（横向：商品1，纵向：商品2）：</h4>
+                            <div id="arrayItems"></div>
+                        </div>
+                        
+                        <!-- 数组对称性说明 -->
+                        <div class="array-explanation">
+                            <div class="array-explanation-icon">💡</div>
+                            <div>
+                                <strong>数组对称性说明：</strong> 表格的左上角部分是空的，因为商品组合是无序的！<br>
+                                <span style="color: #ffd166;">左下角灰色区域</span> 表示对称的组合（如牛奶+果汁和果汁+牛奶），我们不需要重复统计。<br>
+                                <span style="color: #06d6a0;">右上角有数字的区域</span> 是我们实际统计的组合次数。
+                            </div>
+                        </div>
+                        
+                        <div style="margin-top: 20px;">
+                            <h4 style="color: #118ab2; margin-bottom: 10px;">关联次数排名：</h4>
+                            <table class="frequency-table" id="frequencyTable">
+                                <thead>
+                                    <tr>
+                                        <th>排名</th>
+                                        <th>商品组合</th>
+                                        <th>出现次数</th>
+                                        <th>关联度</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="frequencyTableBody">
+                                    <!-- 数据将通过JS动态生成 -->
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <div class="result-message" id="resultMessage">
+                            <!-- 结果将通过JS动态生成 -->
+                        </div>
+                    </div>
+                    
+                    <div class="control-panel">
+                        <button class="btn btn-start" id="startBtn">
+                            <i class="fas fa-play-circle"></i> 开始示例学习
+                        </button>
+                        <button class="btn btn-reset" id="resetBtn">
+                            <i class="fas fa-redo-alt"></i> 重新开始
+                        </button>
+                        <button class="btn btn-show-result" id="showResultBtn" style="display: none;">
+                            <i class="fas fa-chart-bar"></i> 显示结果
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 完成消息 -->
+        <div class="completion-message" id="completionMessage">
+            <h3>🎉 任务完成！</h3>
+            <p>恭喜你完成了本次算法学习任务！</p>
+            <p>你已经掌握了<strong>"使用一维数组寻找最常一起购买的两个商品"</strong>这一算法思想。</p>
+            <p><strong>重要概念：</strong>商品组合是无序的（牛奶+果汁 = 果汁+牛奶），所以我们只统计矩阵的右上三角部分！</p>
+            <p>在实际生活中，超市和电商网站使用类似的算法来推荐商品，提高销售额。</p>
+            <button class="close-message" id="closeMessage">继续探索</button>
+        </div>
+        
+        <!-- 悬浮操作按钮 -->
+        <div id="floatingActions" style="position: fixed; bottom: 30px; right: 30px; z-index: 1000; display: none;">
+            <button id="floatingShowResultBtn" style="background: linear-gradient(135deg, #9d4edd 0%, #7b2cbf 100%); color: white; border: none; padding: 15px 25px; border-radius: 50px; font-size: 1.1rem; font-weight: bold; cursor: pointer; box-shadow: 0 6px 20px rgba(157, 78, 221, 0.5); animation: pulse 1s infinite; display: flex; align-items: center; gap: 10px;">
+                <i class="fas fa-chart-bar"></i> 查看最终结果
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ========== 浏览器兼容性Polyfill ==========
+        if (!window.localStorage) {
+            window.localStorage = {
+                data: {},
+                getItem: function(key) { return this.data[key] || null; },
+                setItem: function(key, value) { this.data[key] = value; },
+                removeItem: function(key) { delete this.data[key]; },
+                clear: function() { this.data = {}; }
+            };
+        }
+        if (!window.sessionStorage) {
+            window.sessionStorage = {
+                data: {},
+                getItem: function(key) { return this.data[key] || null; },
+                setItem: function(key, value) { this.data[key] = value; },
+                removeItem: function(key) { delete this.data[key]; },
+                clear: function() { this.data = {}; }
+            };
+        }
+        if (!navigator.clipboard) {
+            navigator.clipboard = {
+                writeText: function(text) {
+                    return new Promise(function(resolve, reject) {
+                        var textarea = document.createElement('textarea');
+                        textarea.value = text;
+                        textarea.style.position = 'fixed';
+                        textarea.style.opacity = '0';
+                        document.body.appendChild(textarea);
+                        textarea.select();
+                        try { document.execCommand('copy'); resolve(); } catch(e) { reject(e); }
+                        finally { document.body.removeChild(textarea); }
+                    });
+                }
+            };
+        }
+        if (!NodeList.prototype.forEach) {
+            NodeList.prototype.forEach = Array.prototype.forEach;
+        }
+        
+        // 商品数据（增加到8个商品，调整了位置使布局更均匀）
+        const items = [
+            { id: 1, name: '牛奶', emoji: '🥛', color: '#a2d2ff', x: 40, y: 80 },
+            { id: 2, name: '面包', emoji: '🍞', color: '#ffafcc', x: 130, y: 120 },
+            { id: 3, name: '鸡蛋', emoji: '🥚', color: '#ffd166', x: 220, y: 60 },
+            { id: 4, name: '苹果', emoji: '🍎', color: '#ef476f', x: 310, y: 100 },
+            { id: 5, name: '饼干', emoji: '🍪', color: '#cdb4db', x: 100, y: 200 },
+            { id: 6, name: '果汁', emoji: '🧃', color: '#06d6a0', x: 190, y: 170 },
+            { id: 7, name: '巧克力', emoji: '🍫', color: '#8b4513', x: 280, y: 150 },
+            { id: 8, name: '奶酪', emoji: '🧀', color: '#ff9e6d', x: 370, y: 80 }
+        ];
+        
+        // 顾客数据
+        const customers = [
+            { id: 1, name: '小明', color: '#ff6b6b', emoji: '👦', tip: '我买了牛奶、面包、鸡蛋、苹果和果汁！' },
+            { id: 2, name: '小红', color: '#06d6a0', emoji: '👧', tip: '我喜欢苹果、果汁、饼干、巧克力和奶酪！' },
+            { id: 3, name: '小刚', color: '#118ab2', emoji: '🧒', tip: '妈妈让我买牛奶、鸡蛋、面包、饼干和果汁。' },
+            { id: 4, name: '小美', color: '#ffd166', emoji: '👩', tip: '我买了巧克力、饼干、果汁、苹果和奶酪！' },
+            { id: 5, name: '小强', color: '#9d4edd', emoji: '🧑', tip: '早餐需要牛奶、面包、鸡蛋、果汁和苹果。' }
+        ];
+        
+        // 顾客购物车数据（每个购物车有5个商品）
+        const customerCarts = [
+            [1, 2, 3, 4, 6], // 小明：牛奶、面包、鸡蛋、苹果、果汁
+            [4, 6, 5, 7, 8], // 小红：苹果、果汁、饼干、巧克力、奶酪
+            [1, 3, 2, 5, 6], // 小刚：牛奶、鸡蛋、面包、饼干、果汁
+            [7, 5, 6, 4, 8], // 小美：巧克力、饼干、果汁、苹果、奶酪
+            [1, 2, 3, 6, 4]  // 小强：牛奶、面包、鸡蛋、果汁、苹果
+        ];
+        
+        // 为每个顾客添加两个混淆视线的商品组合
+        // 这些组合不在购物车中，但可能会混淆学生
+        const distractionCombinations = [
+            // 小红的混淆组合（巧克力+牛奶，饼干+鸡蛋）
+            [[7, 1], [5, 3]],
+            // 小刚的混淆组合（鸡蛋+奶酪，苹果+巧克力）
+            [[3, 8], [4, 7]],
+            // 小美的混淆组合（牛奶+面包，鸡蛋+饼干）
+            [[1, 2], [3, 5]],
+            // 小强的混淆组合（奶酪+面包，巧克力+苹果）
+            [[8, 2], [7, 4]]
+        ];
+        
+        // 游戏状态
+        let gameState = {
+            currentStep: 0, // 0:未开始, 1:示例学习, 2:快速统计, 3:分析结果, 4:查看结论
+            selectedItems: [],
+            combinationArray: [], // 一维数组，存储商品组合频率
+            maxFrequency: 0,
+            mostFrequentCombination: [],
+            currentPracticeCustomer: 1, // 当前正在练习的顾客索引（0-4，0是小明示例）
+            studentAnswers: [], // 学生输入的答案
+            customerCompleted: [] // 记录哪些顾客已经完成统计
+        };
+        
+        // DOM元素
+        const supermarketEl = document.getElementById('supermarket');
+        const customersContainerEl = document.querySelector('.customers-container');
+        const instructionContentEl = document.getElementById('instructionContent');
+        const frequencyTableBodyEl = document.getElementById('frequencyTableBody');
+        const resultMessageEl = document.getElementById('resultMessage');
+        const startBtn = document.getElementById('startBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const showResultBtn = document.getElementById('showResultBtn');
+        const step1El = document.getElementById('step1');
+        const step2El = document.getElementById('step2');
+        const step3El = document.getElementById('step3');
+        const step4El = document.getElementById('step4');
+        const stepLineFillEl = document.getElementById('stepLineFill');
+        const completionMessageEl = document.getElementById('completionMessage');
+        const closeMessageBtn = document.getElementById('closeMessage');
+        const arrayItemsEl = document.getElementById('arrayItems');
+        const floatingActionsEl = document.getElementById('floatingActions');
+        const floatingShowResultBtn = document.getElementById('floatingShowResultBtn');
+        
+        // 新增DOM元素
+        const simplifiedExampleEl = document.getElementById('simplifiedExample');
+        const exampleTableBodyEl = document.getElementById('exampleTableBody');
+        const exampleCartItemsEl = document.getElementById('exampleCartItems');
+        const quickSelectPanelEl = document.getElementById('quickSelectPanel');
+        const currentTaskEl = document.getElementById('currentTask');
+        const currentCustomerNameEl = document.getElementById('currentCustomerName');
+        const currentCartItemsEl = document.getElementById('currentCartItems');
+        const quickButtonsEl = document.getElementById('quickButtons');
+        const autoCompleteBtn = document.getElementById('autoCompleteBtn');
+        const nextCustomerBtn = document.getElementById('nextCustomerBtn');
+        const confusionAlertEl = document.getElementById('confusionAlert');
+        
+        // 初始化游戏
+        function initGame() {
+            // 重置变量
+            gameState = {
+                currentStep: 0,
+                selectedItems: [],
+                combinationArray: new Array(items.length * items.length).fill(0),
+                maxFrequency: 0,
+                mostFrequentCombination: [],
+                currentPracticeCustomer: 1,
+                studentAnswers: new Array(customerCarts.length - 1).fill().map(() => []),
+                customerCompleted: new Array(customerCarts.length).fill(false)
+            };
+            
+            // 标记第一个顾客（小明）已经通过示例完成
+            gameState.customerCompleted[0] = true;
+            
+            // 清空超市商品
+            supermarketEl.innerHTML = '';
+            
+            // 注意：这里不再创建小购物车图标和操作提示
+            
+            // 添加倒计时器
+            const timer = document.createElement('div');
+            timer.className = 'countdown-timer';
+            timer.id = 'countdownTimer';
+            timer.textContent = '10';
+            supermarketEl.appendChild(timer);
+            
+            // 添加顾客状态提示
+            const status = document.createElement('div');
+            status.className = 'customer-status';
+            status.id = 'customerStatus';
+            status.textContent = '正在分析：小明的购物车';
+            supermarketEl.appendChild(status);
+            
+            // 创建商品元素
+            items.forEach(item => {
+                const itemEl = document.createElement('div');
+                itemEl.className = 'item';
+                itemEl.id = `item-${item.id}`;
+                itemEl.style.left = `${item.x}px`;
+                itemEl.style.top = `${item.y}px`;
+                itemEl.style.backgroundColor = item.color;
+                itemEl.innerHTML = `
+                    ${item.emoji}
+                    <div class="item-count" id="count-${item.id}">0</div>
+                `;
+                itemEl.addEventListener('click', () => selectItem(item.id));
+                supermarketEl.appendChild(itemEl);
+            });
+            
+            // 创建顾客元素
+            customersContainerEl.innerHTML = '';
+            customers.forEach((customer, index) => {
+                const customerEl = document.createElement('div');
+                customerEl.className = 'customer';
+                customerEl.id = `customer-${customer.id}`;
+                customerEl.innerHTML = `
+                    <div class="customer-avatar" style="background-color: ${customer.color}">
+                        ${customer.emoji}
+                    </div>
+                    <div class="customer-name">${customer.name}</div>
+                    <div class="customer-tip" id="tip-${customer.id}">${customer.tip}</div>
+                `;
+                customersContainerEl.appendChild(customerEl);
+            });
+            
+            // 初始化统计表
+            frequencyTableBodyEl.innerHTML = '';
+            resultMessageEl.style.display = 'none';
+            simplifiedExampleEl.style.display = 'none';
+            quickSelectPanelEl.style.display = 'none';
+            confusionAlertEl.style.display = 'none';
+            // 隐藏"显示结果"按钮，任务完成后再显示
+            showResultBtn.style.display = 'none';
+            floatingActionsEl.style.display = 'none';
+            
+            // 重置自动完成按钮
+            autoCompleteBtn.classList.remove('disabled');
+            autoCompleteBtn.disabled = false;
+            autoCompleteBtn.innerHTML = '<i class="fas fa-bolt"></i> 自动完成此顾客统计';
+            
+            // 初始化一维数组显示
+            updateArrayDisplay();
+            
+            // 更新步骤指示器
+            updateStepIndicator(0);
+            
+            // 更新任务说明
+            instructionContentEl.innerHTML = `
+                <p>👋 欢迎来到算法超市！</p>
+                <p>我们将通过一个简单的示例学习如何使用一维数组统计商品关联。</p>
+                <p class="highlight-instruction">点击"开始示例学习"按钮，观察算法如何工作！</p>
+            `;
+            
+            // 更新按钮状态
+            startBtn.disabled = false;
+            startBtn.innerHTML = '<i class="fas fa-play-circle"></i> 开始示例学习';
+            startBtn.style.display = 'block';
+            // 确保开始按钮可用
+            startBtn.style.pointerEvents = 'auto';
+            startBtn.style.opacity = '1';
+        }
+        
+        // 更新步骤指示器
+        function updateStepIndicator(step) {
+            // 重置所有步骤
+            step1El.classList.remove('active', 'completed');
+            step2El.classList.remove('active', 'completed');
+            step3El.classList.remove('active', 'completed');
+            step4El.classList.remove('active', 'completed');
+            
+            // 根据步骤设置状态
+            if (step === 0) {
+                step1El.classList.add('active');
+                stepLineFillEl.style.width = '0%';
+            } else if (step === 1) {
+                step1El.classList.add('completed');
+                step2El.classList.add('active');
+                stepLineFillEl.style.width = '33%';
+            } else if (step === 2) {
+                step1El.classList.add('completed');
+                step2El.classList.add('completed');
+                step3El.classList.add('active');
+                stepLineFillEl.style.width = '66%';
+            } else if (step === 3) {
+                step1El.classList.add('completed');
+                step2El.classList.add('completed');
+                step3El.classList.add('completed');
+                step4El.classList.add('active');
+                stepLineFillEl.style.width = '100%';
+                // 在分析结果阶段显示查看结果按钮
+                showResultBtn.style.display = 'block';
+                // 显示悬浮按钮
+                floatingActionsEl.style.display = 'block';
+            } else if (step === 4) {
+                // 完成阶段：所有步骤都完成
+                step1El.classList.add('completed');
+                step2El.classList.add('completed');
+                step3El.classList.add('completed');
+                step4El.classList.add('completed');
+                stepLineFillEl.style.width = '100%';
+                // 隐藏查看结果按钮（分析已完成）
+                showResultBtn.style.display = 'none';
+                floatingActionsEl.style.display = 'none';
+            }
+        }
+        
+        // 选择商品
+        function selectItem(itemId) {
+            // 检查是否在正确的步骤（步骤3：分析结果阶段）
+            if (gameState.currentStep !== 3) {
+                // 如果还没到步骤3，先检查是否所有顾客都完成了
+                if (gameState.currentStep === 2 && gameState.customerCompleted.every(c => c)) {
+                    // 自动进入步骤3
+                    gameState.currentStep = 3;
+                    updateStepIndicator(3);
+                    quickSelectPanelEl.style.display = 'none';
+                    confusionAlertEl.style.display = 'none';
+                    instructionContentEl.innerHTML = `
+                        <p>🎯 快速统计完成！</p>
+                        <p>你已经完成了所有顾客的统计，现在请根据表格数据，选择你认为最常一起购买的两个商品。</p>
+                        <p class="highlight-instruction">操作提示：<span style="color: #ef476f;">直接点击超市中的商品选择</span>（只能选择2个）</p>
+                    `;
+                } else {
+                    showTemporaryHint(`请先完成快速统计阶段！`);
+                    return;
+                }
+            }
+            
+            const itemEl = document.getElementById(`item-${itemId}`);
+            const itemIndex = gameState.selectedItems.indexOf(itemId);
+            
+            if (itemIndex === -1) {
+                // 选择商品
+                if (gameState.selectedItems.length < 2) {
+                    gameState.selectedItems.push(itemId);
+                    itemEl.classList.add('selected');
+                    showTemporaryHint(`已选择：${items.find(item => item.id === itemId).name}`);
+                } else {
+                    showTemporaryHint(`最多只能选择2个商品！`);
+                }
+            } else {
+                // 取消选择
+                gameState.selectedItems.splice(itemIndex, 1);
+                itemEl.classList.remove('selected');
+                showTemporaryHint(`已取消选择：${items.find(item => item.id === itemId).name}`);
+            }
+            
+            // 如果选择了2个商品，自动分析
+            if (gameState.selectedItems.length === 2) {
+                showTemporaryHint(`已选择2个商品，正在分析...`);
+                setTimeout(analyzeSelection, 1000);
+            }
+        }
+        
+        // 显示临时提示
+        function showTemporaryHint(message) {
+            const hint = document.createElement('div');
+            hint.className = 'operation-hint';
+            hint.textContent = message;
+            hint.style.backgroundColor = 'rgba(255, 107, 107, 0.9)';
+            hint.style.color = 'white';
+            hint.style.top = '20px';
+            hint.style.bottom = 'auto';
+            hint.style.zIndex = '100';
+            
+            supermarketEl.appendChild(hint);
+            
+            setTimeout(() => {
+                hint.remove();
+            }, 2000);
+        }
+        
+        // 分析选择
+        function analyzeSelection() {
+            gameState.currentStep = 4;
+            updateStepIndicator(4);
+            
+            // 排序商品ID，确保组合一致
+            const sortedSelection = [...gameState.selectedItems].sort((a, b) => a - b);
+            
+            // 计算出现次数
+            const [item1, item2] = sortedSelection;
+            const arrayIndex = (item1 - 1) * items.length + (item2 - 1);
+            const occurrenceCount = gameState.combinationArray[arrayIndex];
+            
+            // 显示结果
+            const selectedItemNames = sortedSelection.map(id => 
+                items.find(item => item.id === id).name
+            ).join('、');
+            
+            // 更新任务说明
+            instructionContentEl.innerHTML = `
+                <p>🎯 分析完成！</p>
+                <p>你的选择结果已显示在下方。</p>
+                <p>${occurrenceCount === gameState.maxFrequency ? 
+                    '太棒了！你成功找到了关联次数最多的商品组合！' : 
+                    '没关系，点击"查看正确答案"了解最常一起购买的商品组合。'}</p>
+            `;
+            
+            if (occurrenceCount !== gameState.maxFrequency) {
+                // 选择错误，记录操作错误
+                if (typeof recordOperationError === 'function') {
+                    recordOperationError('选择了错误的商品组合: ' + selectedItemNames + ' (出现次数: ' + occurrenceCount + ')，正确答案应该是出现次数最多的组合', 'itemSelection');
+                }
+            }
+            
+            // 如果选择正确，显示完成提示
+            if (occurrenceCount === gameState.maxFrequency) {
+                resultMessageEl.innerHTML = `
+                    <p>你选择的商品组合是：<strong>${selectedItemNames}</strong></p>
+                    <p>这个组合在顾客购物车中出现了 <strong>${occurrenceCount}</strong> 次</p>
+                    <p>✅ 恭喜！你找到了最常一起购买的商品组合！</p>
+                    <p>任务完成！点击下方按钮跳转到下一个环节。</p>
+                `;
+                resultMessageEl.style.display = 'block';
+                
+                // 高亮正确的组合
+                highlightCorrectCombination();
+                
+                // 通知父页面任务完成
+                if (window.parent && window.parent.markTaskComplete) {
+                    window.parent.markTaskComplete('task2');
+                }
+                
+                // 更新游戏状态为已完成
+                gameState.currentStep = 4;
+                
+                // 更新按钮状态（第二个按钮创建逻辑会处理）
+                if (window.updateButtonState) {
+                    window.updateButtonState();
+                }
+            } else {
+                // 选择错误，显示错误提示并允许重新选择
+                resultMessageEl.innerHTML = `
+                    <p>你选择的商品组合是：<strong>${selectedItemNames}</strong></p>
+                    <p>这个组合在顾客购物车中出现了 <strong>${occurrenceCount}</strong> 次</p>
+                    <p>❌ 这不是出现次数最多的组合，再试试看！</p>
+                    <p>提示：请查看表格中的数据，选择出现次数最多的商品组合。</p>
+                `;
+                resultMessageEl.style.display = 'block';
+                
+                // 高亮正确的组合
+                highlightCorrectCombination();
+                
+                // 清除选择，允许重新选择
+                gameState.selectedItems.forEach(itemId => {
+                    const itemEl = document.getElementById(`item-${itemId}`);
+                    if (itemEl) itemEl.classList.remove('selected');
+                });
+                gameState.selectedItems = [];
+            }
+        }
+        
+        // 显示完成任务消息
+        function showCompletionMessage() {
+            completionMessageEl.style.display = 'block';
+        }
+        
+        // 高亮正确的组合
+        function highlightCorrectCombination() {
+            // 移除之前的高亮
+            document.querySelectorAll('.item').forEach(item => {
+                item.classList.remove('selected');
+            });
+            
+            // 高亮正确组合
+            gameState.mostFrequentCombination.forEach(itemId => {
+                const itemEl = document.getElementById(`item-${itemId}`);
+                if (itemEl) {
+                    itemEl.classList.add('selected');
+                }
+            });
+        }
+        
+        // 开始示例学习（简化版）
+        function startTask() {
+            if (gameState.currentStep > 0) return;
+            
+            gameState.currentStep = 1;
+            updateStepIndicator(1);
+            startBtn.disabled = true;
+            startBtn.innerHTML = '<i class="fas fa-hourglass-half"></i> 示例学习中';
+            
+            // 更新任务说明
+            instructionContentEl.innerHTML = `
+                <p>🔍 正在分析第一个顾客（小明）的购物车...</p>
+                <p>这是示例学习阶段，请观察算法如何处理商品组合：</p>
+                <p class="highlight-instruction">注意观察表格中商品组合的关联次数如何增加！</p>
+            `;
+            
+            // 显示简化示例
+            simplifiedExampleEl.style.display = 'block';
+            
+            // 显示示例数据
+            const firstCart = customerCarts[0];
+            const cartItems = firstCart.map(id => items.find(item => item.id === id).name).join('、');
+            exampleCartItemsEl.textContent = cartItems;
+            
+            // 生成所有组合并显示在表格中
+            exampleTableBodyEl.innerHTML = '';
+            const sortedCart = [...firstCart].sort((a, b) => a - b);
+            
+            let delay = 0;
+            for (let i = 0; i < sortedCart.length; i++) {
+                for (let j = i + 1; j < sortedCart.length; j++) {
+                    const item1 = sortedCart[i];
+                    const item2 = sortedCart[j];
+                    const item1Name = items.find(item => item.id === item1).name;
+                    const item2Name = items.find(item => item.id === item2).name;
+                    
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${item1Name} + ${item2Name}</td>
+                        <td>0</td>
+                        <td>等待处理...</td>
+                    `;
+                    exampleTableBodyEl.appendChild(row);
+                    
+                    // 延迟更新每一行，展示算法过程
+                    setTimeout(() => {
+                        row.children[1].textContent = '1';
+                        row.children[1].classList.add('highlight-cell');
+                        row.children[2].innerHTML = '<span style="color: #06d6a0;">✓ 数组位置加1</span>';
+                        
+                        // 更新一维数组
+                        const arrayIndex = (item1 - 1) * items.length + (item2 - 1);
+                        gameState.combinationArray[arrayIndex]++;
+                        
+                        // 更新最大值
+                        if (gameState.combinationArray[arrayIndex] > gameState.maxFrequency) {
+                            gameState.maxFrequency = gameState.combinationArray[arrayIndex];
+                            gameState.mostFrequentCombination = [item1, item2];
+                        }
+                        
+                        // 更新显示
+                        updateArrayDisplay();
+                        updateFrequencyTable();
+                    }, delay);
+                    
+                    delay += 800; // 每行间隔0.8秒
+                }
+            }
+            
+            // 所有组合处理完成后，进入下一步
+            setTimeout(() => {
+                gameState.currentStep = 2;
+                updateStepIndicator(2);
+                simplifiedExampleEl.style.display = 'none';
+                startQuickSelectPhase();
+            }, delay + 1000);
+        }
+        
+        // 开始快速统计阶段
+        function startQuickSelectPhase() {
+            // 显示快速统计面板
+            quickSelectPanelEl.style.display = 'block';
+            confusionAlertEl.style.display = 'block';
+            
+            // 更新任务说明
+            instructionContentEl.innerHTML = `
+                <p>🎯 快速统计练习</p>
+                <p>你已经学习了算法原理，现在请完成后续顾客的统计。</p>
+                <p class="highlight-instruction">注意：每个顾客有2个干扰项，请仔细辨别！</p>
+            `;
+            
+            // 开始第一个练习顾客
+            startPracticeCustomer(1); // 从第二个顾客（索引1，小红）开始
+        }
+        
+        // 开始自主练习顾客
+        function startPracticeCustomer(customerIndex) {
+            gameState.currentPracticeCustomer = customerIndex;
+            const customer = customers[customerIndex];
+            const cart = customerCarts[customerIndex];
+            
+            // 更新显示
+            currentCustomerNameEl.textContent = customer.name;
+            currentCartItemsEl.textContent = cart.map(id => 
+                items.find(item => item.id === id).name
+            ).join('、');
+            
+            // 高亮当前顾客
+            const customerEl = document.getElementById(`customer-${customer.id}`);
+            const customerTipEl = document.getElementById(`tip-${customer.id}`);
+            
+            // 移除之前的高亮
+            document.querySelectorAll('.customer').forEach(c => {
+                c.classList.remove('customer-highlight');
+            });
+            document.querySelectorAll('.customer-tip').forEach(tip => {
+                tip.style.borderColor = '#06d6a0';
+                tip.style.backgroundColor = '#fff';
+            });
+            
+            // 高亮当前顾客
+            if (customerEl) customerEl.classList.add('customer-highlight');
+            if (customerTipEl) {
+                customerTipEl.style.borderColor = '#ef476f';
+                customerTipEl.style.backgroundColor = '#ffefd6';
+            }
+            
+            // 检查当前顾客是否已经完成
+            if (gameState.customerCompleted[customerIndex]) {
+                // 如果已经完成，显示完成状态
+                currentTaskEl.innerHTML = `<span style="color: #06d6a0;">✅ ${customer.name} 的统计已完成！</span>`;
+                disableAllButtons();
+                autoCompleteBtn.classList.add('disabled');
+                autoCompleteBtn.disabled = true;
+                autoCompleteBtn.innerHTML = '<i class="fas fa-check"></i> 此顾客已完成';
+            } else {
+                // 重置任务状态
+                currentTaskEl.innerHTML = `当前任务：请统计 <span id="currentCustomerName" style="color: #ef476f;">${customer.name}</span> 购物车中的商品组合`;
+                
+                // 重置自动完成按钮
+                autoCompleteBtn.classList.remove('disabled');
+                autoCompleteBtn.disabled = false;
+                autoCompleteBtn.innerHTML = '<i class="fas fa-bolt"></i> 自动完成此顾客统计';
+                
+                // 生成快速选择按钮
+                generateQuickButtons(customerIndex);
+            }
+        }
+        
+        // 生成快速选择按钮
+        function generateQuickButtons(customerIndex) {
+            quickButtonsEl.innerHTML = '';
+            
+            const cart = customerCarts[customerIndex];
+            
+            // 生成购物车中所有可能的商品组合
+            const sortedCart = [...cart].sort((a, b) => a - b);
+            const correctCombinations = [];
+            
+            for (let i = 0; i < sortedCart.length; i++) {
+                for (let j = i + 1; j < sortedCart.length; j++) {
+                    correctCombinations.push([sortedCart[i], sortedCart[j]]);
+                }
+            }
+            
+            // 添加混淆项（从distractionCombinations中取）
+            const distractions = distractionCombinations[customerIndex - 1] || [];
+            const allCombinations = [...correctCombinations, ...distractions];
+            
+            // 随机打乱组合顺序
+            const shuffledCombinations = shuffleArray([...allCombinations]);
+            
+            // 为每个组合创建一个按钮
+            shuffledCombinations.forEach(combo => {
+                const item1 = items.find(item => item.id === combo[0]);
+                const item2 = items.find(item => item.id === combo[1]);
+                
+                // 检查这个组合是否是正确组合
+                const isCorrect = correctCombinations.some(c => 
+                    (c[0] === combo[0] && c[1] === combo[1]) || 
+                    (c[0] === combo[1] && c[1] === combo[0])
+                );
+                
+                // 检查是否是混淆项
+                const isDistraction = distractions.some(d => 
+                    (d[0] === combo[0] && d[1] === combo[1]) || 
+                    (d[0] === combo[1] && d[1] === combo[0])
+                );
+                
+                const button = document.createElement('button');
+                button.className = 'quick-btn';
+                if (isDistraction) {
+                    button.classList.add('distractor-btn');
+                }
+                
+                button.innerHTML = `${item1.emoji}${item1.name} + ${item2.emoji}${item2.name}`;
+                button.dataset.item1 = combo[0];
+                button.dataset.item2 = combo[1];
+                button.dataset.correct = isCorrect;
+                
+                button.addEventListener('click', () => {
+                    if (!isCorrect) {
+                        // 选择了干扰项
+                        button.style.backgroundColor = '#ef476f';
+                        button.innerHTML = `<i class="fas fa-times"></i> ${item1.name} + ${item2.name} (干扰项)`;
+                        button.disabled = true;
+                        button.classList.add('disabled');
+                        
+                        // 显示错误提示
+                        showTemporaryHint(`❌ ${item1.name}+${item2.name} 不在购物车中！这是干扰项！`);
+                        return;
+                    }
+                    
+                    // 增加组合计数
+                    const sortedCombo = [combo[0], combo[1]].sort((a, b) => a - b);
+                    const arrayIndex = (sortedCombo[0] - 1) * items.length + (sortedCombo[1] - 1);
+                    gameState.combinationArray[arrayIndex]++;
+                    
+                    // 更新最大值
+                    if (gameState.combinationArray[arrayIndex] > gameState.maxFrequency) {
+                        gameState.maxFrequency = gameState.combinationArray[arrayIndex];
+                        gameState.mostFrequentCombination = [sortedCombo[0], sortedCombo[1]];
+                    }
+                    
+                    // 更新显示
+                    updateArrayDisplay();
+                    updateFrequencyTable();
+                    
+                    // 记录学生答案
+                    if (!gameState.studentAnswers[customerIndex - 1]) {
+                        gameState.studentAnswers[customerIndex - 1] = [];
+                    }
+                    gameState.studentAnswers[customerIndex - 1].push([sortedCombo[0], sortedCombo[1]]);
+                    
+                    // 显示成功提示
+                    button.style.backgroundColor = '#06d6a0';
+                    button.innerHTML = `<i class="fas fa-check"></i> ${item1.name} + ${item2.name}`;
+                    button.disabled = true;
+                    button.classList.add('disabled');
+                    
+                    // 检查是否完成所有正确组合
+                    checkPracticeCompletion(customerIndex, correctCombinations.length);
+                });
+                
+                quickButtonsEl.appendChild(button);
+            });
+        }
+        
+        // 随机打乱数组
+        function shuffleArray(array) {
+            const shuffled = [...array];
+            for (let i = shuffled.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+            }
+            return shuffled;
+        }
+        
+        // 检查练习完成情况
+        function checkPracticeCompletion(customerIndex, totalCorrectCombinations) {
+            const studentCorrectAnswers = gameState.studentAnswers[customerIndex - 1] ? 
+                gameState.studentAnswers[customerIndex - 1].length : 0;
+            
+            if (studentCorrectAnswers >= totalCorrectCombinations) {
+                // 完成当前顾客
+                currentTaskEl.innerHTML = `<span style="color: #06d6a0;">✅ 已完成 ${customers[customerIndex].name} 的统计！</span>`;
+                gameState.customerCompleted[customerIndex] = true;
+                
+                // 禁用自动完成按钮
+                autoCompleteBtn.classList.add('disabled');
+                autoCompleteBtn.disabled = true;
+                autoCompleteBtn.innerHTML = '<i class="fas fa-check"></i> 此顾客已完成';
+                
+                // 禁用所有按钮
+                disableAllButtons();
+            }
+        }
+        
+        // 禁用所有按钮
+        function disableAllButtons() {
+            document.querySelectorAll('.quick-btn').forEach(btn => {
+                if (!btn.disabled) {
+                    if (btn.dataset.correct === "true") {
+                        btn.style.backgroundColor = '#06d6a0';
+                        btn.innerHTML = btn.innerHTML.replace(/^[^>]+>/, '<i class="fas fa-check"></i> ');
+                    } else {
+                        btn.style.backgroundColor = '#ef476f';
+                        btn.innerHTML = btn.innerHTML.replace(/^[^>]+>/, '<i class="fas fa-times"></i> ');
+                    }
+                    btn.disabled = true;
+                    btn.classList.add('disabled');
+                }
+            });
+        }
+        
+        // 自动完成当前顾客统计
+        autoCompleteBtn.addEventListener('click', function() {
+            if (this.disabled) return;
+            
+            const customerIndex = gameState.currentPracticeCustomer;
+            
+            // 如果已经完成，直接返回
+            if (gameState.customerCompleted[customerIndex]) {
+                alert('此顾客已经完成统计！');
+                return;
+            }
+            
+            const cart = customerCarts[customerIndex];
+            
+            // 对购物车商品排序，确保组合一致
+            const sortedCart = [...cart].sort((a, b) => a - b);
+            
+            // 生成所有两两组合
+            for (let i = 0; i < sortedCart.length; i++) {
+                for (let j = i + 1; j < sortedCart.length; j++) {
+                    const item1 = sortedCart[i];
+                    const item2 = sortedCart[j];
+                    const arrayIndex = (item1 - 1) * items.length + (item2 - 1);
+                    
+                    // 增加组合计数
+                    gameState.combinationArray[arrayIndex]++;
+                    
+                    // 更新最大值
+                    if (gameState.combinationArray[arrayIndex] > gameState.maxFrequency) {
+                        gameState.maxFrequency = gameState.combinationArray[arrayIndex];
+                        gameState.mostFrequentCombination = [item1, item2];
+                    }
+                }
+            }
+            
+            // 更新显示
+            updateArrayDisplay();
+            updateFrequencyTable();
+            
+            // 记录学生答案
+            if (!gameState.studentAnswers[customerIndex - 1]) {
+                gameState.studentAnswers[customerIndex - 1] = [];
+            }
+            for (let i = 0; i < sortedCart.length; i++) {
+                for (let j = i + 1; j < sortedCart.length; j++) {
+                    gameState.studentAnswers[customerIndex - 1].push([sortedCart[i], sortedCart[j]]);
+                }
+            }
+            
+            // 完成当前顾客
+            currentTaskEl.innerHTML = `<span style="color: #06d6a0;">✅ 已自动完成 ${customers[customerIndex].name} 的统计！</span>`;
+            gameState.customerCompleted[customerIndex] = true;
+            
+            // 禁用自动完成按钮
+            this.classList.add('disabled');
+            this.disabled = true;
+            this.innerHTML = '<i class="fas fa-check"></i> 此顾客已完成';
+            
+            // 禁用所有按钮
+            disableAllButtons();
+        });
+        
+        // 下一个顾客按钮事件
+        nextCustomerBtn.addEventListener('click', function() {
+            const currentIndex = gameState.currentPracticeCustomer;
+            
+            // 检查当前顾客是否完成
+            const customerCart = customerCarts[currentIndex];
+            const totalCorrectCombinations = customerCart.length * (customerCart.length - 1) / 2;
+            const studentCorrectAnswers = gameState.studentAnswers[currentIndex - 1] ? 
+                gameState.studentAnswers[currentIndex - 1].length : 0;
+            
+            if (studentCorrectAnswers < totalCorrectCombinations && !gameState.customerCompleted[currentIndex]) {
+                alert(`提示：这个购物车有 ${totalCorrectCombinations} 个正确的商品组合，你只统计了 ${studentCorrectAnswers} 个。\n请点击"自动完成此顾客统计"按钮或手动点击所有正确的商品组合按钮。`);
+                return;
+            }
+            
+            // 如果还有下一个顾客
+            if (currentIndex < customers.length - 1) {
+                startPracticeCustomer(currentIndex + 1);
+            } else {
+                // 所有顾客完成
+                gameState.currentStep = 3;
+                updateStepIndicator(3);
+                quickSelectPanelEl.style.display = 'none';
+                confusionAlertEl.style.display = 'none';
+                
+                // 更新任务说明
+                instructionContentEl.innerHTML = `
+                    <p>🎯 快速统计完成！</p>
+                    <p>你已经完成了所有顾客的统计，现在请根据表格数据，选择你认为最常一起购买的两个商品。</p>
+                    <p class="highlight-instruction">操作提示：<span style="color: #ef476f;">直接点击超市中的商品选择</span>（只能选择2个）</p>
+                `;
+                
+                // 显示查看结果按钮
+                showResultBtn.style.display = 'block';
+            }
+        });
+        
+        // 查看最终结果按钮
+        showResultBtn.addEventListener('click', function() {
+            // 直接进入分析阶段
+            gameState.currentStep = 3;
+            updateStepIndicator(3);
+            
+            const mostFrequentItems = gameState.mostFrequentCombination.map(id => 
+                items.find(item => item.id === id).name
+            ).join('、');
+            
+            resultMessageEl.innerHTML = `
+                <p>统计阶段结束！</p>
+                <p>根据统计结果，最常一起购买的商品组合是：<strong>${mostFrequentItems}</strong></p>
+                <p>这个组合在顾客购物车中出现了 <strong>${gameState.maxFrequency}</strong> 次</p>
+                <p><strong>算法要点：</strong>商品组合是无序的（牛奶+果汁 = 果汁+牛奶），所以我们只统计矩阵的右上三角部分！</p>
+                <p>现在请尝试选择你认为出现次数最多的商品组合</p>
+            `;
+            resultMessageEl.style.display = 'block';
+            
+            // 隐藏按钮
+            showResultBtn.style.display = 'none';
+        });
+        
+        // 更新一维数组显示（紧凑表格）
+        function updateArrayDisplay() {
+            arrayItemsEl.innerHTML = '';
+            
+            // 创建紧凑表格
+            const table = document.createElement('table');
+            table.className = 'compact-table';
+            
+            // 创建表头行（商品名称）
+            let headerRow = '<tr><th class="header-cell">商品</th>';
+            for (let j = 0; j < items.length; j++) {
+                headerRow += `<th class="header-cell">${items[j].emoji}</th>`;
+            }
+            headerRow += '</tr>';
+            
+            // 创建表格行
+            let tableRows = '';
+            for (let i = 0; i < items.length; i++) {
+                tableRows += `<tr>`;
+                tableRows += `<td class="header-cell">${items[i].emoji}${items[i].name}</td>`;
+                
+                for (let j = 0; j < items.length; j++) {
+                    const index = i * items.length + j;
+                    const value = gameState.combinationArray[index];
+                    const isMax = value === gameState.maxFrequency && value > 0;
+                    const isHighlighted = value > 0 && !isMax;
+                    
+                    let cellClass = '';
+                    let cellContent = value;
+                    
+                    if (isMax) {
+                        cellClass = 'max-cell';
+                    } else if (isHighlighted) {
+                        cellClass = 'highlight-cell';
+                    }
+                    
+                    // 只显示上三角部分（i <= j）
+                    if (i <= j) {
+                        tableRows += `<td class="${cellClass}">${cellContent}</td>`;
+                    } else {
+                        // 下三角部分（i > j）显示对称说明
+                        const symmetricIndex = j * items.length + i;
+                        const symmetricValue = gameState.combinationArray[symmetricIndex];
+                        if (symmetricValue > 0) {
+                            tableRows += `<td class="symmetry-cell"><span class="symmetry-text">(${symmetricValue})</span></td>`;
+                        } else {
+                            tableRows += `<td style="background-color: #073b4c; color: #073b4c;">-</td>`;
+                        }
+                    }
+                }
+                tableRows += `</tr>`;
+            }
+            
+            table.innerHTML = headerRow + tableRows;
+            arrayItemsEl.appendChild(table);
+            
+            // 添加表格说明
+            const explanation = document.createElement('div');
+            explanation.style.marginTop = '10px';
+            explanation.style.fontSize = '0.85rem';
+            explanation.style.color = '#b8e1ff';
+            explanation.innerHTML = `
+                <div>说明：表格中每个单元格表示两个商品的组合次数</div>
+                <div>红色单元格：当前出现次数最多的组合</div>
+                <div>黄色单元格：有出现次数的组合</div>
+                <div><span style="color: #ffd166;">左下角黄色虚线区域</span>：对称组合（如牛奶+果汁和果汁+牛奶是同一个组合）</div>
+                <div>空白单元格：该组合未出现</div>
+            `;
+            arrayItemsEl.appendChild(explanation);
+        }
+        
+        // 更新频率表
+        function updateFrequencyTable() {
+            frequencyTableBodyEl.innerHTML = '';
+            
+            // 收集所有组合
+            const combinations = [];
+            for (let i = 0; i < items.length; i++) {
+                for (let j = i; j < items.length; j++) {
+                    const index = i * items.length + j;
+                    const count = gameState.combinationArray[index];
+                    if (count > 0) {
+                        combinations.push({
+                            items: [items[i].id, items[j].id],
+                            count: count,
+                            itemNames: `${items[i].name} + ${items[j].name}`
+                        });
+                    }
+                }
+            }
+            
+            // 按出现次数排序
+            combinations.sort((a, b) => b.count - a.count);
+            
+            // 填充表格（最多显示10行）
+            const displayCount = Math.min(10, combinations.length);
+            for (let i = 0; i < displayCount; i++) {
+                const combo = combinations[i];
+                const row = document.createElement('tr');
+                
+                // 如果是出现次数最多的组合，添加高亮类
+                const isMax = combo.count === gameState.maxFrequency;
+                if (isMax) {
+                    row.classList.add('highlight');
+                }
+                
+                const totalCombinations = getTotalCombinations();
+                const percentage = totalCombinations > 0 ? 
+                    ((combo.count / totalCombinations) * 100).toFixed(1) : 0;
+                
+                row.innerHTML = `
+                    <td>${i + 1}</td>
+                    <td>${combo.itemNames}</td>
+                    <td>${combo.count}</td>
+                    <td>${percentage}%</td>
+                `;
+                
+                frequencyTableBodyEl.appendChild(row);
+            }
+            
+            // 如果组合超过10个，添加更多提示
+            if (combinations.length > 10) {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td colspan="4" style="text-align: center; font-style: italic; color: #666;">
+                        还有 ${combinations.length - 10} 个组合未显示...
+                    </td>
+                `;
+                frequencyTableBodyEl.appendChild(row);
+            }
+        }
+        
+        // 计算总组合数（所有购物车中所有组合的总和）
+        function getTotalCombinations() {
+            let total = 0;
+            for (let i = 0; i < customerCarts.length; i++) {
+                const cart = customerCarts[i];
+                // 每个购物车中，n个商品的组合数为 C(n,2) = n*(n-1)/2
+                total += cart.length * (cart.length - 1) / 2;
+            }
+            return total;
+        }
+        
+        // 悬浮按钮点击事件（与showResultBtn功能相同）
+        floatingShowResultBtn.addEventListener('click', function() {
+            // 直接进入分析阶段
+            gameState.currentStep = 3;
+            updateStepIndicator(3);
+            
+            const mostFrequentItems = gameState.mostFrequentCombination.map(id => 
+                items.find(item => item.id === id).name
+            ).join('、');
+            
+            resultMessageEl.innerHTML = `
+                <p>统计阶段结束！</p>
+                <p>根据统计结果，最常一起购买的商品组合是：<strong>${mostFrequentItems}</strong></p>
+                <p>这个组合在顾客购物车中出现了 <strong>${gameState.maxFrequency}</strong> 次</p>
+                <p><strong>算法要点：</strong>商品组合是无序的（牛奶+果汁 = 果汁+牛奶），所以我们只统计矩阵的右上三角部分！</p>
+                <p>现在请尝试选择你认为出现次数最多的商品组合</p>
+            `;
+            resultMessageEl.style.display = 'block';
+            
+            // 隐藏按钮
+            showResultBtn.style.display = 'none';
+            floatingActionsEl.style.display = 'none';
+        });
+        
+        // 事件监听
+        startBtn.addEventListener('click', startTask);
+        resetBtn.addEventListener('click', initGame);
+        closeMessageBtn.addEventListener('click', () => {
+            completionMessageEl.style.display = 'none';
+            // 跳转到下一个任务环节（实验操作）
+            if (window.parent && window.parent.switchTask) {
+                window.parent.switchTask(3); // 跳转到实验操作
+            } else {
+                // 如果不在iframe中，直接跳转到实验操作页面
+                window.location.href = 'experiment.html';
+            }
+        });
+        
+        // 初始化游戏
+        initGame();
+
+        // ========== 学生端框架通信 ==========
+        (function() {
+            let currentTaskKey = '';
+            let currentTaskName = '';
+            let isCompleted = false;
+
+            // 监听父页面消息
+            window.addEventListener('message', function(e) {
+                const data = e.data;
+                console.log('Received message:', data);
+                if (!data || data.type !== 'initTask') return;
+                currentTaskKey = data.taskKey;
+                currentTaskName = data.taskName;
+                isCompleted = data.isCompleted;
+                console.log('Task initialized - key:', currentTaskKey, 'name:', currentTaskName, 'completed:', isCompleted);
+                createCompleteButton();
+            });
+            
+            // 如果5秒后还没有收到父页面消息，自动创建按钮（独立运行时使用）
+            setTimeout(function() {
+                if (!document.getElementById('student-complete-bar')) {
+                    currentTaskKey = 'intro';
+                    currentTaskName = '实验设计：抽象核心模型，开展逻辑仿真';
+                    isCompleted = false;
+                    createCompleteButton();
+                }
+            }, 2000);  // 缩短超时时间，确保按钮更快显示
+
+            function createCompleteButton() {
+                if (document.getElementById('student-complete-bar')) return;
+
+                // 移除原有的footer
+                const oldFooter = document.querySelector('.footer');
+                if (oldFooter) oldFooter.remove();
+
+                const style = document.createElement('style');
+                style.textContent = `
+                    #student-complete-bar { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 15px 25px; display: flex; justify-content: space-between; align-items: center; font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; position: fixed; bottom: 0; left: 0; right: 0; z-index: 99999; box-shadow: 0 -2px 20px rgba(0,0,0,0.2); }
+                    #student-complete-bar .task-label { color: white; font-size: 0.95rem; font-weight: 600; }
+                    #student-complete-btn { background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%); color: white; border: none; padding: 12px 32px; border-radius: 30px; font-size: 1.1rem; font-weight: bold; cursor: pointer; transition: all 0.3s; box-shadow: 0 4px 20px rgba(39, 174, 96, 0.4); display: flex; align-items: center; gap: 10px; }
+                    #student-complete-btn:hover { background: linear-gradient(135deg, #219653 0%, #27ae60 100%); transform: translateY(-2px); box-shadow: 0 6px 25px rgba(39, 174, 96, 0.5); }
+                    #student-complete-btn:disabled { background: #95a5a6; cursor: not-allowed; opacity: 0.6; }
+                    #student-progress-hint { color: rgba(255,255,255,0.9); font-size: 0.85rem; margin-left: 15px; }
+                    body { padding-bottom: 70px; }
+                `;
+                document.head.appendChild(style);
+
+                const bar = document.createElement('div');
+                bar.id = 'student-complete-bar';
+                bar.innerHTML = `
+                    <div style="display:flex;align-items:center;">
+                        <span class="task-label"><i class="fas fa-tasks"></i> 当前任务：${currentTaskName}</span>
+                        <span id="student-progress-hint">完成后点击右侧按钮</span>
+                    </div>
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <button id="student-complete-btn">
+                            <i class="fas fa-check-circle"></i> 我已完成此任务
+                        </button>
+                        <button id="design-intent-btn" style="background: #2196f3; color: white; border: none; padding: 8px 15px; border-radius: 5px; font-size: 0.85rem; font-weight: bold; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.2);">
+                            <i class="fas fa-lightbulb"></i> 设计意图
+                        </button>
+                    </div>
+                `;
+                document.body.appendChild(bar);
+
+                const btn = document.getElementById('student-complete-btn');
+                const hint = document.getElementById('student-progress-hint');
+                
+                // 记录操作错误
+                function recordOperationError(message, element) {
+                    // 发送消息给父页面
+                    if (window.parent && window.parent.postMessage) {
+                        window.parent.postMessage({
+                            type: 'operationError',
+                            task: 'intro',
+                            message: message,
+                            element: element
+                        }, '*');
+                    }
+                    
+                    // 同时保存到localStorage
+                    try {
+                        const saved = localStorage.getItem('currentStudent');
+                        if (saved) {
+                            const userData = JSON.parse(saved);
+                            if (!userData.operationErrors) userData.operationErrors = [];
+                            userData.operationErrors.push({
+                                task: 'intro',
+                                message: message,
+                                element: element,
+                                timestamp: Date.now()
+                            });
+                            localStorage.setItem('currentStudent', JSON.stringify(userData));
+                        }
+                    } catch (e) {
+                        console.error('保存操作错误失败:', e);
+                    }
+                }
+
+                // 检查任务是否完成的函数
+                function checkTaskCompleted() {
+                    // 情景导入任务完成条件：
+                    // 1. 必须选择了正确的商品组合（苹果和果汁）
+                    // 2. 或者步骤已经完成到最后一步
+                    if (!gameState) return false;
+                    
+                    // 检查步骤是否完成（步骤4完成即任务完成）
+                    if (gameState.currentStep >= 4) {
+                        return true;
+                    }
+                    
+                    // 检查是否选择了正确的商品组合
+                    if (gameState.selectedItems && gameState.selectedItems.length >= 2) {
+                        const sortedSelection = [...gameState.selectedItems].sort((a, b) => a - b);
+                        const [item1, item2] = sortedSelection;
+                        const arrayIndex = (item1 - 1) * items.length + (item2 - 1);
+                        const occurrenceCount = gameState.combinationArray ? gameState.combinationArray[arrayIndex] : 0;
+                        
+                        // 如果选择的组合出现次数等于最大出现次数，说明选择正确
+                        return occurrenceCount === gameState.maxFrequency;
+                    }
+                    
+                    return false;
+                }
+                
+                // 更新按钮状态的函数
+                window.updateButtonState = function updateButtonState() {
+                    if (checkTaskCompleted()) {
+                        btn.disabled = false;
+                        btn.style.opacity = '1';
+                        btn.style.cursor = 'pointer';
+                        hint.textContent = '✓ 情景导入已完成，可以提交任务';
+                        hint.style.color = '#a8e6cf';
+                    } else {
+                        btn.disabled = true;
+                        btn.style.opacity = '0.6';
+                        btn.style.cursor = 'not-allowed';
+                        // 显示更详细的步骤提示
+                        const step = gameState ? gameState.currentStep : 0;
+                        if (step === 0) {
+                            hint.textContent = '点击"开始示例学习"按钮开始学习';
+                        } else if (step === 1) {
+                            hint.textContent = '任务1/3：完成示例学习';
+                        } else if (step === 2) {
+                            hint.textContent = '任务2/3：完成其余购物篮数据统计';
+                        } else {
+                            hint.textContent = '任务3/3：请选择关联次数最多的两个商品';
+                        }
+                        hint.style.color = '#ffd3b6';
+                    }
+                }
+                
+                // 初始状态
+                updateButtonState();
+                
+                // 设计意图按钮点击事件
+                const designIntentBtn = document.getElementById('design-intent-btn');
+                designIntentBtn.addEventListener('click', function() {
+                    // 创建遮罩层
+                    const overlay = document.createElement('div');
+                    overlay.style.cssText = `
+                        position: fixed;
+                        top: 0;
+                        left: 0;
+                        width: 100%;
+                        height: 100%;
+                        background: rgba(0,0,0,0.5);
+                        display: flex;
+                        justify-content: center;
+                        align-items: center;
+                        z-index: 1000;
+                    `;
+                    
+                    // 创建弹窗
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                background: white;
+                border-radius: 12px;
+                padding: 35px;
+                max-width: 700px;
+                width: 90%;
+                box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+                position: relative;
+            `;
+            
+            // 创建标题
+            const title = document.createElement('h3');
+            title.innerHTML = '<i class="fas fa-lightbulb" style="color: #ffc107;"></i> 设计意图';
+            title.style.cssText = `
+                margin: 0 0 25px 0;
+                color: #1976d2;
+                font-size: 1.7rem;
+                display: flex;
+                align-items: center;
+                gap: 12px;
+            `;
+            
+            // 创建内容
+            const content = document.createElement('p');
+            content.textContent = '利用平台可视化关联次数统计过程，帮助学生完成从"实际问题"到"数学模型"的抽象。通过"干扰项设置"与"对称性说明"，引导学生在实验设计阶段就关注数据的唯一性，培养严谨的科学实验态度。';
+            content.style.cssText = `
+                margin: 0 0 25px 0;
+                line-height: 2;
+                font-size: 1.25rem;
+                color: #333;
+                text-align: justify;
+            `;
+            
+            // 创建关闭按钮
+            const closeBtn = document.createElement('button');
+            closeBtn.textContent = '关闭';
+            closeBtn.style.cssText = `
+                background: #1976d2;
+                color: white;
+                border: none;
+                padding: 12px 30px;
+                border-radius: 5px;
+                font-size: 1.15rem;
+                cursor: pointer;
+                float: right;
+            `;
+                    closeBtn.onclick = function() {
+                        document.body.removeChild(overlay);
+                    };
+                    
+                    // 组装弹窗
+                    modal.appendChild(title);
+                    modal.appendChild(content);
+                    modal.appendChild(closeBtn);
+                    overlay.appendChild(modal);
+                    
+                    // 添加到页面
+                    document.body.appendChild(overlay);
+                    
+                    // 点击遮罩层也可以关闭
+                    overlay.onclick = function(e) {
+                        if (e.target === overlay) {
+                            document.body.removeChild(overlay);
+                        }
+                    };
+                });
+                
+                // 监听游戏状态变化（通过轮询检查，因为游戏状态会变化）
+                const stateCheckInterval = setInterval(function() {
+                    if (document.getElementById('student-complete-btn')) {
+                        updateButtonState();
+                    } else {
+                        clearInterval(stateCheckInterval);
+                    }
+                }, 1000);
+                
+                btn.addEventListener('click', function() {
+                    // 如果按钮已经完成，直接跳转（支持重复点击）
+                    if (btn.classList.contains('completed')) {
+                        // 直接执行跳转
+                        setTimeout(function() {
+                            console.log('Button already completed, redirecting to experiment.html');
+                            window.location.href = 'experiment.html';
+                        }, 500);
+                        return;
+                    }
+                    
+                    // 验证任务是否真正完成（必须选择正确的商品组合才能完成）
+                    if (!checkTaskCompleted()) {
+                        const step = gameState ? gameState.currentStep : 0;
+                        let msg = '请先完成任务的所有步骤！\n\n';
+                        if (step === 0) msg += '你还没有开始任务，请点击"开始示例学习"按钮';
+                        else if (step === 1) msg += '当前在任务1：请完成示例学习';
+                        else if (step === 2) msg += '当前在任务2：请完成其余购物篮数据统计';
+                        else msg += '当前在任务3：请选择关联次数最多的两个商品';
+                        alert(msg);
+                        return;
+                    }
+                    
+                    btn.classList.add('completed');
+                    btn.innerHTML = '<i class="fas fa-check"></i> 已完成';
+                    hint.textContent = '任务已完成！正在跳转到下一个环节...';
+                    hint.style.color = '#a8e6cf';
+                    // 通知父页面，包含正确次数和总题数
+                    // 实验设计环节有3个步骤需要完成，假设完成即为正确
+                    window.parent.postMessage({ 
+                        type: 'taskComplete', 
+                        taskKey: currentTaskKey,
+                        correctCount: 3,
+                        totalQuestions: 3
+                    }, '*');
+                    // 显示提示
+                    const toast = document.createElement('div');
+                    toast.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#27ae60;color:white;padding:12px 24px;border-radius:8px;z-index:99999;font-weight:bold;box-shadow:0 4px 15px rgba(0,0,0,0.2);';
+                    toast.innerHTML = '<i class="fas fa-trophy"></i> 恭喜你完成了「' + currentTaskName + '」任务！';
+                    document.body.appendChild(toast);
+                    setTimeout(() => toast.remove(), 3000);
+                    
+                    // 通知父页面任务完成，由父页面处理跳转
+                    // 不在这里直接跳转，避免与父页面的自动跳转冲突
+                    console.log('Task completed, waiting for parent to redirect');
+                });
+
+                // 即使isCompleted为true，也需要用户重新完成任务才能跳转
+                // 所以按钮初始状态应该是禁用的，显示"我已完成此任务"
+                console.log('Button created, isCompleted:', isCompleted, 'checkTaskCompleted:', checkTaskCompleted());
+                
+                // 强制按钮初始状态为未完成
+                btn.classList.remove('completed');
+                btn.innerHTML = '<i class="fas fa-check-circle"></i> 我已完成此任务';
+                
+                // 只有真正完成任务（选择正确答案）后才能点击
+                updateButtonState();
+            }
+        })();
+    </script>
+</body>
+</html>

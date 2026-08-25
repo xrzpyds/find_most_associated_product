@@ -1,0 +1,2036 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据挖掘探究实验——寻找关联次数最多的商品 - 学生端</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; -webkit-box-sizing: border-box; -moz-box-sizing: border-box; box-sizing: border-box; font-family: 'Comic Sans MS', 'Segoe UI', 'Microsoft YaHei', sans-serif; }
+        body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; overflow-x: hidden; }
+
+        /* 登录页面 */
+        .login-page { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+        .login-box { background: white; border-radius: 20px; padding: 40px; width: 100%; max-width: 450px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); text-align: center; -webkit-animation: slideUp 0.6s ease; animation: slideUp 0.6s ease; }
+        @keyframes slideUp { from { opacity: 0; -webkit-transform: translateY(30px); -moz-transform: translateY(30px); -ms-transform: translateY(30px); -o-transform: translateY(30px); transform: translateY(30px); } to { opacity: 1; -webkit-transform: translateY(0); -moz-transform: translateY(0); -ms-transform: translateY(0); -o-transform: translateY(0); transform: translateY(0); } }
+        .login-logo { font-size: 4rem; color: #4a69bd; margin-bottom: 15px; }
+        .login-title { font-size: 1.8rem; color: #2d3748; margin-bottom: 8px; }
+        .login-subtitle { color: #718096; margin-bottom: 30px; }
+        .input-group { margin-bottom: 20px; text-align: left; }
+        .input-group label { display: block; margin-bottom: 8px; color: #4a5568; font-weight: 600; font-size: 0.95rem; }
+        .input-group input { width: 100%; padding: 14px 18px; border: 2px solid #e2e8f0; border-radius: 12px; font-size: 1rem; -webkit-transition: all 0.3s; -moz-transition: all 0.3s; -ms-transition: all 0.3s; -o-transition: all 0.3s; transition: all 0.3s; }
+        .input-group input:focus { outline: none; border-color: #4a69bd; box-shadow: 0 0 0 3px rgba(74, 105, 189, 0.1); }
+        .login-btn { width: 100%; padding: 14px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 12px; font-size: 1.1rem; font-weight: bold; cursor: pointer; -webkit-transition: all 0.3s; -moz-transition: all 0.3s; -ms-transition: all 0.3s; -o-transition: all 0.3s; transition: all 0.3s; margin-top: 10px; }
+        .login-btn:hover { -webkit-transform: translateY(-2px); -moz-transform: translateY(-2px); -ms-transform: translateY(-2px); -o-transform: translateY(-2px); transform: translateY(-2px); box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4); }
+
+        /* 主框架 */
+        .main-app { display: none; min-height: 100vh; }
+        .top-bar { background: white; height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 25px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); position: fixed; top: 0; left: 0; right: 0; z-index: 1000; }
+        .top-brand { display: flex; align-items: center; gap: 10px; font-size: 1.2rem; font-weight: bold; color: #4a69bd; }
+        .top-user { display: flex; align-items: center; gap: 15px; }
+        .user-avatar { width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+        .user-name { font-weight: 600; color: #2d3748; }
+        .logout-btn { background: #f7fafc; border: 1px solid #e2e8f0; padding: 6px 14px; border-radius: 8px; cursor: pointer; color: #718096; font-size: 0.85rem; transition: all 0.3s; }
+        .logout-btn:hover { background: #e74c3c; color: white; border-color: #e74c3c; }
+
+        /* 左侧任务导航 */
+        .task-sidebar { position: fixed; left: 0; top: 60px; bottom: 0; width: 260px; background: white; box-shadow: 2px 0 10px rgba(0,0,0,0.05); padding: 20px 0; overflow-y: auto; z-index: 999; }
+        .sidebar-title { padding: 0 20px 15px; font-size: 0.85rem; color: #a0aec0; text-transform: uppercase; letter-spacing: 1px; }
+        .task-item { display: flex; align-items: center; gap: 12px; padding: 14px 20px; margin: 0 10px; border-radius: 10px; cursor: pointer; transition: all 0.3s; color: #4a5568; position: relative; }
+        .task-item:hover { background: #f7fafc; color: #4a69bd; }
+        .task-item.active { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3); }
+        .task-number { width: 28px; height: 28px; border-radius: 50%; background: #edf2f7; color: #4a5568; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: bold; flex-shrink: 0; }
+        .task-item.active .task-number { background: rgba(255,255,255,0.2); color: white; }
+        .task-info { flex: 1; }
+        .task-name { font-weight: 600; font-size: 0.95rem; }
+        .task-status { font-size: 0.75rem; margin-top: 2px; }
+        .task-item.active .task-status { color: rgba(255,255,255,0.8); }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+        .status-dot.completed { background: #27ae60; }
+        .status-dot.inprogress { background: #f39c12; }
+        .status-dot.locked { background: #cbd5e0; }
+
+        /* 内容区 */
+        .content-area { margin-left: 260px; margin-top: 60px; min-height: calc(100vh - 60px); background: #f0f4f8; }
+        .iframe-container { width: 100%; height: calc(100vh - 120px); border: none; display: block; }
+        .iframe-container-wrapper { position: relative; padding-bottom: 60px; }
+
+        /* 进度悬浮窗 */
+        .progress-float { position: fixed; bottom: 80px; left: 0; background: white; border-radius: 16px; padding: 15px; box-shadow: 0 8px 30px rgba(0,0,0,0.15); z-index: 9998; width: 220px; max-height: calc(100vh - 100px); overflow-y: auto; border-top-left-radius: 0; border-bottom-left-radius: 0; cursor: move; user-select: none; }
+        .progress-float.dragging { opacity: 0.8; box-shadow: 0 12px 40px rgba(0,0,0,0.25); }
+        .progress-float-title { font-size: 0.9rem; font-weight: bold; color: #2d3748; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; cursor: move; }
+        .progress-float-title::before { content: '⋮⋮'; color: #a0aec0; margin-right: 4px; font-size: 1rem; }
+        .progress-item { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 0.85rem; gap: 10px; }
+        .progress-item span { white-space: nowrap; flex-shrink: 0; }
+        .progress-bar-bg { flex: 1; height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden; min-width: 80px; }
+        .progress-bar-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease; }
+        .progress-percent { min-width: 32px; text-align: right; font-weight: bold; color: #4a5568; font-size: 0.8rem; }
+        .progress-total { margin-top: 12px; padding-top: 12px; border-top: 1px solid #e2e8f0; }
+        .progress-total-bar { width: 100%; height: 10px; background: #e2e8f0; border-radius: 5px; overflow: hidden; margin-top: 8px; }
+
+        /* 欢迎页 */
+        .welcome-page { display: flex; align-items: center; justify-content: center; min-height: calc(100vh - 60px); padding: 40px; }
+        .welcome-card { background: white; border-radius: 20px; padding: 50px; max-width: 700px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.1); }
+        .welcome-icon { font-size: 5rem; color: #4a69bd; margin-bottom: 20px; }
+        .welcome-title { font-size: 2rem; color: #2d3748; margin-bottom: 15px; }
+        .welcome-text { color: #718096; line-height: 1.8; margin-bottom: 30px; font-size: 1.05rem; }
+        .task-preview { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-top: 20px; }
+        .preview-card { background: #f7fafc; border-radius: 12px; padding: 18px; text-align: left; border: 2px solid transparent; transition: all 0.3s; cursor: pointer; }
+        .preview-card:hover { border-color: #4a69bd; transform: translateY(-3px); }
+        .preview-card i { color: #4a69bd; font-size: 1.5rem; margin-bottom: 8px; }
+        .preview-card h4 { color: #2d3748; margin-bottom: 5px; }
+        .preview-card p { color: #718096; font-size: 0.85rem; }
+        
+        .preview-card.extension-card { 
+            background: linear-gradient(135deg, #f0f4ff 0%, #e8f0fe 100%); 
+            border: 2px dashed #667eea;
+            position: relative;
+            overflow: hidden;
+        }
+        .preview-card.extension-card::before {
+            display: none;
+        }
+        .preview-card.extension-card i { color: #667eea; }
+        .preview-card.extension-card h4 { color: #667eea; }
+        .preview-card.extension-card:hover { 
+            border-color: #667eea; 
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .task-sidebar { width: 70px; }
+            .task-item span, .task-status, .sidebar-title { display: none; }
+            .content-area { margin-left: 70px; }
+            .progress-float { 
+                width: calc(100% - 110px); 
+                left: 70px; 
+                bottom: 20px;
+                max-height: calc(100vh - 150px);
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .progress-float { 
+                width: calc(100% - 70px); 
+                left: 70px;
+                bottom: 15px;
+                padding: 15px;
+            }
+            .progress-item { font-size: 0.8rem; }
+            .progress-float-title { font-size: 0.85rem; }
+        }
+        
+        @media (min-width: 769px) and (max-width: 1024px) {
+            .progress-float { 
+                width: 240px; 
+                left: 0; 
+                bottom: 25px;
+            }
+        }
+        
+        /* 评价按钮样式 */
+        .evaluation-btn {
+            width: 100%;
+            margin-top: 15px;
+            padding: 10px;
+            background: linear-gradient(135deg, #f39c12 0%, #e74c3c 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.3s;
+            box-shadow: 0 2px 10px rgba(243, 156, 18, 0.3);
+        }
+        .evaluation-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(243, 156, 18, 0.5);
+        }
+
+        /* 评价弹窗样式 */
+        .evaluation-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 99999;
+            animation: fadeIn 0.3s ease;
+        }
+        .evaluation-overlay.show {
+            display: flex;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        .evaluation-modal {
+            background: white;
+            border-radius: 20px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            animation: slideUp 0.4s ease;
+        }
+        @keyframes slideUp {
+            from { 
+                opacity: 0; 
+                transform: translateY(30px); 
+            }
+            to { 
+                opacity: 1; 
+                transform: translateY(0); 
+            }
+        }
+        .evaluation-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px;
+            border-radius: 20px 20px 0 0;
+            text-align: center;
+        }
+        .evaluation-header h2 {
+            margin: 0;
+            font-size: 1.8rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .evaluation-header .stars {
+            font-size: 2.5rem;
+            margin-top: 10px;
+        }
+        .evaluation-body {
+            padding: 25px;
+        }
+        .evaluation-section {
+            margin-bottom: 20px;
+        }
+        .evaluation-section h3 {
+            color: #2d3748;
+            margin-bottom: 10px;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .evaluation-section h3 i {
+            color: #667eea;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+        .stat-item {
+            background: #f7fafc;
+            padding: 15px;
+            border-radius: 12px;
+            text-align: center;
+        }
+        .stat-item .stat-value {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #667eea;
+        }
+        .stat-item .stat-label {
+            font-size: 0.85rem;
+            color: #718096;
+            margin-top: 5px;
+        }
+        .task-list {
+            list-style: none;
+            padding: 0;
+        }
+        .task-list li {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            background: #f7fafc;
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+        .task-list li:last-child {
+            margin-bottom: 0;
+        }
+        .task-list .task-name {
+            font-weight: 500;
+        }
+        .task-list .task-status {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+        .task-list .task-status.completed {
+            background: #c8e6c9;
+            color: #2e7d32;
+        }
+        .task-list .task-status.inprogress {
+            background: #ffe0b2;
+            color: #e65100;
+        }
+        .task-list .task-status.notstarted {
+            background: #e0e0e0;
+            color: #616161;
+        }
+        .mistakes-section {
+            background: #fff3e0;
+            border-left: 4px solid #ff9800;
+            padding: 15px;
+            border-radius: 0 8px 8px 0;
+        }
+        .mistakes-section h4 {
+            color: #e65100;
+            margin-bottom: 10px;
+        }
+        .mistakes-section ul {
+            padding-left: 20px;
+            margin: 0;
+        }
+        .mistakes-section li {
+            color: #5d4037;
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+        }
+        .suggestions-section {
+            background: #e3f2fd;
+            border-left: 4px solid #2196f3;
+            padding: 15px;
+            border-radius: 0 8px 8px 0;
+        }
+        .suggestions-section h4 {
+            color: #1976d2;
+            margin-bottom: 10px;
+        }
+        .suggestions-section p {
+            color: #1565c0;
+            margin: 0;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        /* 学生自评样式 */
+        .self-assessment-section {
+            background: linear-gradient(135deg, #f3e5f5 0%, #e8eaf6 100%);
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 15px;
+        }
+        .self-assessment-section h3 {
+            color: #5e35b1;
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .self-assessment-section h3 i {
+            color: #7e57c2;
+        }
+        .self-assessment-item {
+            margin-bottom: 15px;
+        }
+        .self-assessment-item:last-child {
+            margin-bottom: 0;
+        }
+        .self-assessment-label {
+            font-size: 0.9rem;
+            color: #424242;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .self-assessment-label .task-name {
+            font-weight: 500;
+        }
+        .self-assessment-label .saved-indicator {
+            font-size: 0.75rem;
+            color: #27ae60;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .self-assessment-label .saved-indicator.show {
+            opacity: 1;
+        }
+        .rating-stars {
+            display: flex;
+            gap: 5px;
+            cursor: pointer;
+            padding: 8px 0;
+        }
+        .rating-star {
+            font-size: 2rem;
+            color: #d0d0d0;
+            transition: all 0.25s ease;
+            cursor: pointer;
+            filter: grayscale(0.7);
+        }
+        .rating-star:hover {
+            color: #ffe066;
+            filter: grayscale(0);
+            transform: scale(1.1);
+            text-shadow: 0 0 12px rgba(255, 224, 102, 0.6);
+        }
+        .rating-star.active {
+            color: #ffd700;
+            filter: grayscale(0);
+            text-shadow: 0 0 15px rgba(255, 215, 0, 0.7);
+            transform: scale(1.05);
+        }
+        .rating-star.active:hover {
+            transform: scale(1.15);
+        }
+        .self-assessment-comment {
+            margin-top: 10px;
+        }
+        .self-assessment-comment textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            resize: vertical;
+            min-height: 60px;
+            font-size: 0.85rem;
+            font-family: inherit;
+            transition: border-color 0.3s;
+        }
+        .self-assessment-comment textarea:focus {
+            outline: none;
+            border-color: #7e57c2;
+        }
+        .self-assessment-comment label {
+            display: block;
+            font-size: 0.85rem;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        .self-assessment-summary {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px dashed #ddd;
+        }
+        .self-assessment-summary .summary-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            font-size: 0.9rem;
+        }
+        .self-assessment-summary .summary-label {
+            color: #666;
+        }
+        .self-assessment-summary .summary-value {
+            font-weight: bold;
+            color: #5e35b1;
+            font-size: 1.1rem;
+        }
+        .self-assessment-total {
+            background: rgba(94, 53, 177, 0.1);
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+            margin-top: 10px;
+        }
+        .self-assessment-total .total-label {
+            font-size: 0.85rem;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        .self-assessment-total .total-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #5e35b1;
+        }
+        .self-assessment-total .total-level {
+            font-size: 0.9rem;
+            color: #7e57c2;
+            margin-top: 5px;
+        }
+        
+        .evaluation-footer {
+            padding: 20px 25px;
+            background: #f7fafc;
+            border-radius: 0 0 20px 20px;
+            display: flex;
+            justify-content: flex-end;
+        }
+        .evaluation-footer button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .evaluation-footer button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        @media (min-width: 1025px) {
+            .progress-float { 
+                width: 220px; 
+                left: 0; 
+                bottom: 25px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 登录页面 -->
+    <div class="login-page" id="loginPage">
+        <div class="login-box">
+            <div class="login-logo"><i class="fas fa-user-graduate"></i></div>
+            <h1 class="login-title">数据挖掘探究实验——<br>寻找关联次数最多的商品</h1>
+            <p class="login-subtitle">学生登录入口</p>
+            <div class="input-group">
+                <label><i class="fas fa-user"></i> 你的姓名</label>
+                <input type="text" id="studentName" placeholder="请输入你的姓名" maxlength="10">
+            </div>
+            <div class="input-group">
+                <label><i class="fas fa-users"></i> 班级（可选）</label>
+                <input type="text" id="studentClass" placeholder="例如：高一(3)班" maxlength="20">
+            </div>
+            <button class="login-btn" onclick="doLogin()">
+                <i class="fas fa-sign-in-alt"></i> 开始学习
+            </button>
+        </div>
+    </div>
+
+    <!-- 主应用 -->
+    <div class="main-app" id="mainApp">
+        <!-- 顶部栏 -->
+        <div class="top-bar">
+            <div class="top-brand">
+                <i class="fas fa-shopping-cart"></i>
+                <span>数据挖掘探究实验——寻找关联次数最多的商品</span>
+            </div>
+            <div class="top-user">
+                <div class="user-avatar" id="avatarText">学</div>
+                <span class="user-name" id="displayName">学生</span>
+                <button class="logout-btn" onclick="doLogout()">
+                    <i class="fas fa-sign-out-alt"></i> 退出
+                </button>
+            </div>
+        </div>
+
+        <!-- 左侧任务导航 -->
+        <div class="task-sidebar">
+            <div class="sidebar-title">学习任务</div>
+            <div class="task-item active" onclick="switchTask(0)" id="taskNav0">
+                <div class="task-number"><i class="fas fa-home"></i></div>
+                <div class="task-info">
+                    <div class="task-name">学习首页</div>
+                    <div class="task-status"><span class="status-dot inprogress"></span>进行中</div>
+                </div>
+            </div>
+            <div class="task-item" onclick="switchTask(1)" id="taskNav1">
+                <div class="task-number">1</div>
+                <div class="task-info">
+                    <div class="task-name">实验导入：情境驱动课堂，引导样本初探</div>
+                    <div class="task-status" id="status1"><span class="status-dot locked"></span>未开始</div>
+                </div>
+            </div>
+            <div class="task-item" onclick="switchTask(2)" id="taskNav2">
+                <div class="task-number">2</div>
+                <div class="task-info">
+                    <div class="task-name">实验设计：抽象核心模型，开展逻辑仿真</div>
+                    <div class="task-status" id="status2"><span class="status-dot locked"></span>未开始</div>
+                </div>
+            </div>
+            <div class="task-item" onclick="switchTask(3)" id="taskNav3">
+                <div class="task-number">3</div>
+                <div class="task-info">
+                    <div class="task-name">实验操作：实施交互编程，进行实时监测</div>
+                    <div class="task-status" id="status3"><span class="status-dot locked"></span>未开始</div>
+                </div>
+            </div>
+            <div class="task-item" onclick="switchTask(4)" id="taskNav4">
+                <div class="task-number" style="background:linear-gradient(135deg, #667eea 0%, #764ba2 100%);"><i class="fas fa-rocket"></i></div>
+                <div class="task-info">
+                    <div class="task-name" style="color:#667eea;">实验验证：处理海量数据，归纳实验结论</div>
+                    <div class="task-status" id="status5"><span class="status-dot unlocked"></span>可尝试</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 内容区 -->
+        <div class="content-area" id="contentArea">
+            <!-- 欢迎页 -->
+            <div class="welcome-page" id="welcomePage">
+                <div class="welcome-card">
+                    <div class="welcome-icon"><i class="fas fa-user-secret"></i></div>
+                    <h2 class="welcome-title">欢迎来到数据挖掘探究实验——<br>寻找关联次数最多的商品！</h2>
+                    <p class="welcome-text">
+                        在这里，你将扮演一名超市数据分析师，通过编程来发现顾客购买商品之间的关联规律。<br>
+                        完成所有任务，成为最厉害的购物侦探吧！
+                    </p>
+                    <div class="task-preview">
+                        <div class="preview-card" onclick="switchTask(1)">
+                            <i class="fas fa-file-excel"></i>
+                            <h4>实验导入：情境驱动课堂，引导样本初探</h4>
+                            <p>从购物小票中提取核心数据</p>
+                        </div>
+                        <div class="preview-card" onclick="switchTask(2)">
+                            <i class="fas fa-store"></i>
+                            <h4>实验设计：抽象核心模型，开展逻辑仿真</h4>
+                            <p>了解超市购物场景，认识商品关联分析的意义</p>
+                        </div>
+                        <div class="preview-card" onclick="switchTask(3)">
+                            <i class="fas fa-flask"></i>
+                            <h4>实验操作：实施交互编程，进行实时监测</h4>
+                            <p>完成商品关联分析的两个关键步骤</p>
+                        </div>
+                        <div class="preview-card extension-card" onclick="switchTask(4)">
+                            <i class="fas fa-rocket"></i>
+                            <h4>实验验证：处理海量数据，归纳实验结论</h4>
+                            <p>处理上万条数据，生成热力图</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- iframe 容器 -->
+            <div class="iframe-container-wrapper">
+                <iframe class="iframe-container" id="taskFrame" style="display:none;"></iframe>
+            </div>
+        </div>
+
+        <!-- 进度悬浮窗 -->
+        <div class="progress-float" id="progressFloat">
+            <div class="progress-float-title">
+                <i class="fas fa-chart-line"></i> 我的学习进度
+            </div>
+            <div id="progressList">
+                <div class="progress-item">
+                    <span>实验导入</span>
+                    <div class="progress-bar-bg"><div class="progress-bar-fill" id="bar-readData" style="width:0%; background:#4a69bd;"></div></div>
+                    <span class="progress-percent" id="pct-readData">0%</span>
+                </div>
+                <div class="progress-item">
+                    <span>实验设计</span>
+                    <div class="progress-bar-bg"><div class="progress-bar-fill" id="bar-intro" style="width:0%; background:#f39c12;"></div></div>
+                    <span class="progress-percent" id="pct-intro">0%</span>
+                </div>
+                <div class="progress-item">
+                    <span>实验操作</span>
+                    <div class="progress-bar-bg"><div class="progress-bar-fill" id="bar-experiment" style="width:0%; background:#27ae60;"></div></div>
+                    <span class="progress-percent" id="pct-experiment">0%</span>
+                </div>
+                <div class="progress-item">
+                    <span>实验验证</span>
+                    <div class="progress-bar-bg"><div class="progress-bar-fill" id="bar-bigData" style="width:0%; background:#667eea;"></div></div>
+                    <span class="progress-percent" id="pct-bigData">0%</span>
+                </div>
+            </div>
+            <button id="showEvaluationBtn" class="evaluation-btn">
+                <i class="fas fa-star"></i> 查看评价
+            </button>
+            <button id="clearDataBtn" class="evaluation-btn" style="background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%); margin-top: 8px;">
+                <i class="fas fa-trash"></i> 清除数据（重新开始）
+            </button>
+            <div class="progress-total">
+                <div style="display:flex; justify-content:space-between; font-size:0.85rem; font-weight:bold;">
+                    <span>总进度</span>
+                    <span id="totalProgressText">0%</span>
+                </div>
+                <div class="progress-total-bar">
+                    <div class="progress-bar-fill" id="totalProgressBar" style="width:0%; background: linear-gradient(90deg, #667eea, #764ba2);"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========== 浏览器兼容性Polyfill ==========
+        if (!window.localStorage) {
+            window.localStorage = {
+                data: {},
+                getItem: function(key) { return this.data[key] || null; },
+                setItem: function(key, value) { this.data[key] = value; },
+                removeItem: function(key) { delete this.data[key]; },
+                clear: function() { this.data = {}; }
+            };
+        }
+        if (!window.sessionStorage) {
+            window.sessionStorage = {
+                data: {},
+                getItem: function(key) { return this.data[key] || null; },
+                setItem: function(key, value) { this.data[key] = value; },
+                removeItem: function(key) { delete this.data[key]; },
+                clear: function() { this.data = {}; }
+            };
+        }
+        if (!navigator.clipboard) {
+            navigator.clipboard = {
+                writeText: function(text) {
+                    return new Promise(function(resolve, reject) {
+                        var textarea = document.createElement('textarea');
+                        textarea.value = text;
+                        textarea.style.position = 'fixed';
+                        textarea.style.opacity = '0';
+                        document.body.appendChild(textarea);
+                        textarea.select();
+                        try { document.execCommand('copy'); resolve(); } catch(e) { reject(e); }
+                        finally { document.body.removeChild(textarea); }
+                    });
+                }
+            };
+        }
+        if (!NodeList.prototype.forEach) {
+            NodeList.prototype.forEach = Array.prototype.forEach;
+        }
+        
+        // ============ 数据管理 ============
+        const TASK_PAGES = [
+            null, // 0: 首页
+            'data-preprocessing.html',
+            'scenario-intro.html',
+            'experiment.html',  // 3: 合并后的实验操作
+            'read-data.html'   // 4: 拓展任务
+        ];
+
+        const TASK_KEYS = ['readData', 'intro', 'experiment', 'bigData'];
+
+        let currentUser = null;
+        let currentTaskIndex = 0;
+        let startTime = Date.now();
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            checkLogin();
+            document.getElementById('studentName').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') doLogin();
+            });
+            
+            // 初始化拖动功能
+            initDraggableProgress();
+            
+            // 定时检查localStorage中的任务状态变化（每次都更新，确保及时同步）
+            setInterval(function() {
+                if (currentUser) {
+                    const saved = localStorage.getItem('currentStudent');
+                    if (saved) {
+                        const updatedData = JSON.parse(saved);
+                        // 直接更新，不做比较
+                        Object.assign(currentUser, updatedData);
+                        updateProgressUI();
+                        
+                        // 检查是否所有任务都完成
+                        if (checkAllTasksCompleted()) {
+                            setTimeout(showEvaluation, 2000);
+                        }
+                    }
+                }
+            }, 2000);
+        });
+        
+        // 拖动功能
+        function initDraggableProgress() {
+            const progressFloat = document.getElementById('progressFloat');
+            if (!progressFloat) return;
+            
+            let isDragging = false;
+            let currentX = 0;
+            let currentY = 0;
+            let initialX = 0;
+            let initialY = 0;
+            let xOffset = 0;
+            let yOffset = 0;
+            
+            // 鼠标按下
+            progressFloat.addEventListener('mousedown', dragStart);
+            
+            // 触摸开始（移动端支持）
+            progressFloat.addEventListener('touchstart', dragStart, { passive: false });
+            
+            function dragStart(e) {
+                // 如果点击的是按钮，不启动拖动
+                if (e.target.tagName === 'BUTTON' || e.target.closest('button')) return;
+                
+                if (e.type === 'touchstart') {
+                    initialX = e.touches[0].clientX - xOffset;
+                    initialY = e.touches[0].clientY - yOffset;
+                } else {
+                    initialX = e.clientX - xOffset;
+                    initialY = e.clientY - yOffset;
+                }
+                
+                if (e.target === progressFloat || e.target.closest('.progress-float-title')) {
+                    isDragging = true;
+                    progressFloat.classList.add('dragging');
+                }
+            }
+            
+            // 鼠标移动
+            document.addEventListener('mousemove', dragMove);
+            document.addEventListener('touchmove', dragMove, { passive: false });
+            
+            function dragMove(e) {
+                if (isDragging) {
+                    e.preventDefault();
+                    
+                    if (e.type === 'touchmove') {
+                        currentX = e.touches[0].clientX - initialX;
+                        currentY = e.touches[0].clientY - initialY;
+                    } else {
+                        currentX = e.clientX - initialX;
+                        currentY = e.clientY - initialY;
+                    }
+                    
+                    xOffset = currentX;
+                    yOffset = currentY;
+                    
+                    setTranslate(currentX, currentY, progressFloat);
+                }
+            }
+            
+            // 鼠标释放
+            document.addEventListener('mouseup', dragEnd);
+            document.addEventListener('touchend', dragEnd);
+            
+            function dragEnd(e) {
+                initialX = currentX;
+                initialY = currentY;
+                isDragging = false;
+                progressFloat.classList.remove('dragging');
+            }
+            
+            function setTranslate(xPos, yPos, el) {
+                el.style.transform = 'translate3d(' + xPos + 'px, ' + yPos + 'px, 0)';
+            }
+        }
+
+        // 检查登录状态
+        function checkLogin() {
+            const saved = localStorage.getItem('currentStudent');
+            if (saved) {
+                currentUser = JSON.parse(saved);
+                // 确保数据结构完整（兼容旧数据）
+                if (!currentUser.taskProgress) currentUser.taskProgress = {};
+                if (!currentUser.taskStatus) currentUser.taskStatus = {};
+                const keys = ['intro', 'readData', 'experiment'];
+                keys.forEach(key => {
+                    if (currentUser.taskProgress[key] === undefined) currentUser.taskProgress[key] = 0;
+                    if (currentUser.taskStatus[key] === undefined) currentUser.taskStatus[key] = 'notstarted';
+                });
+                showMainApp();
+            }
+        }
+
+        // 登录
+        function doLogin() {
+            const name = document.getElementById('studentName').value.trim();
+            const cls = document.getElementById('studentClass').value.trim();
+            if (!name) {
+                alert('请输入你的姓名！');
+                return;
+            }
+
+            currentUser = {
+                id: 'stu_' + Date.now(),
+                name: name,
+                class: cls || '未设置班级',
+                loginTime: Date.now(),
+                taskProgress: { intro: 0, readData: 0, experiment: 0, bigData: 0 },
+                taskStatus: { intro: 'notstarted', readData: 'notstarted', experiment: 'notstarted', bigData: 'notstarted' },
+                answers: { readData: [], experiment: [] },
+                correctCount: { readData: 0, intro: 0, experiment: 0, bigData: 0 },
+                totalQuestions: { readData: 5, intro: 3, experiment: 8, bigData: 1 },
+                timeSpent: { intro: 0, readData: 0, experiment: 0, bigData: 0 },
+                currentTask: 'intro',
+                lastActive: Date.now()
+            };
+
+            saveUserData();
+            broadcastToTeacher('login', { name: name, time: new Date().toLocaleString() });
+            showMainApp();
+        }
+
+        // 显示主应用
+        function showMainApp() {
+            document.getElementById('loginPage').style.display = 'none';
+            document.getElementById('mainApp').style.display = 'block';
+            document.getElementById('displayName').textContent = currentUser.name;
+            document.getElementById('avatarText').textContent = currentUser.name[0];
+            updateProgressUI();
+            startTime = Date.now();
+        }
+
+        // 退出登录
+        function doLogout() {
+            if (confirm('确定要退出登录吗？你的学习进度已自动保存。')) {
+                updateTaskTime();
+                saveUserData();
+                localStorage.removeItem('currentStudent');
+                currentUser = null;
+                location.reload();
+            }
+        }
+
+        // 切换任务（暴露到全局，供iframe调用）
+        window.switchTask = function switchTask(index) {
+            updateTaskTime();
+            currentTaskIndex = index;
+
+            // 更新导航样式
+            document.querySelectorAll('.task-item').forEach((item, i) => {
+                item.classList.toggle('active', i === index);
+            });
+
+            const welcome = document.getElementById('welcomePage');
+            const frame = document.getElementById('taskFrame');
+
+            if (index === 0) {
+                welcome.style.display = 'flex';
+                frame.style.display = 'none';
+            } else {
+                welcome.style.display = 'none';
+                frame.style.display = 'block';
+                frame.src = TASK_PAGES[index];
+
+                // iframe加载完成后发送初始化消息
+                frame.onload = function() {
+                    const key = TASK_KEYS[index - 1];
+                    const taskName = ['实验导入：情境驱动课堂，引导样本初探', '实验设计：抽象核心模型，开展逻辑仿真', '实验操作', '实验验证：处理海量数据，归纳实验结论'][index - 1];
+                    const isCompleted = currentUser.taskStatus[key] === 'completed';
+                    // 延迟发送消息，确保子页面的message监听器已经设置
+                    setTimeout(function() {
+                        frame.contentWindow.postMessage({
+                            type: 'initTask',
+                            taskKey: key,
+                            taskName: taskName,
+                            isCompleted: isCompleted
+                        }, '*');
+                    }, 500);
+                };
+
+                // 标记任务为进行中
+                const key = TASK_KEYS[index - 1];
+                if (key && currentUser.taskStatus[key] === 'notstarted') {
+                    currentUser.taskStatus[key] = 'inprogress';
+                    currentUser.currentTask = key;
+                    saveUserData();
+                    broadcastToTeacher('taskStart', { task: key, name: currentUser.name });
+                }
+            }
+
+            startTime = Date.now();
+            updateProgressUI();
+        }
+
+        // 更新任务用时
+        function updateTaskTime() {
+            if (currentTaskIndex > 0) {
+                const key = TASK_KEYS[currentTaskIndex - 1];
+                if (key) {
+                    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+                    currentUser.timeSpent[key] = (currentUser.timeSpent[key] || 0) + elapsed;
+                }
+            }
+        }
+
+        // 保存用户数据
+        function saveUserData() {
+            currentUser.lastActive = Date.now();
+            localStorage.setItem('currentStudent', JSON.stringify(currentUser));
+            // 同时保存到所有学生数据中（供教师端读取）
+            saveToAllStudents();
+        }
+
+        // 保存到所有学生列表
+        function saveToAllStudents() {
+            let allStudents = JSON.parse(localStorage.getItem('allStudents') || '[]');
+            const idx = allStudents.findIndex(s => s.id === currentUser.id);
+            if (idx >= 0) {
+                allStudents[idx] = currentUser;
+            } else {
+                allStudents.push(currentUser);
+            }
+            localStorage.setItem('allStudents', JSON.stringify(allStudents));
+        }
+
+        // 更新进度UI
+        function updateProgressUI() {
+            if (!currentUser) return;
+
+            // 任务key配置
+            const mainKeys = ['readData', 'intro', 'experiment', 'bigData'];
+            const subKeys = {
+                'experiment': ['countAssoc', 'findMax']  // 实验操作的子任务
+            };
+            const colors = ['#4a69bd', '#f39c12', '#27ae60', '#667eea'];
+            const statusIds = ['status1', 'status2', 'status3', 'status5'];
+            const barIds = ['bar-readData', 'bar-intro', 'bar-experiment', 'bar-bigData'];
+
+            // 计算各主任务进度
+            const mainProgress = {};
+            const mainStatus = {};
+            mainKeys.forEach((key, idx) => {
+                if (subKeys[key]) {
+                    // 有子任务的主任务
+                    const subTaskProgress = subKeys[key].map(sk => currentUser.taskProgress[sk] || 0);
+                    const subTaskStatus = subKeys[key].map(sk => currentUser.taskStatus[sk]);
+                    // 计算平均进度，显示中间状态
+                    const completedCount = subTaskProgress.filter(p => p >= 100).length;
+                    mainProgress[key] = Math.round((completedCount / subKeys[key].length) * 100);
+                    // 如果所有子任务都完成，则主任务状态为completed
+                    mainStatus[key] = subTaskStatus.every(s => s === 'completed') ? 'completed' : 
+                                      subTaskStatus.some(s => s === 'completed') ? 'inprogress' : 
+                                      currentUser.taskStatus[key] || 'notstarted';
+                } else {
+                    mainProgress[key] = currentUser.taskProgress[key] || 0;
+                    mainStatus[key] = currentUser.taskStatus[key] || 'notstarted';
+                }
+            });
+
+            let totalProgress = 0;
+            mainKeys.forEach((key, i) => {
+                const progress = mainProgress[key];
+                const status = mainStatus[key];
+                totalProgress += progress;
+
+                // 更新侧边栏状态
+                const navStatus = document.getElementById(statusIds[i]);
+                if (navStatus) {
+                    let dotClass = 'locked';
+                    let text = '未开始';
+                    if (status === 'completed') { dotClass = 'completed'; text = '已完成'; }
+                    else if (status === 'inprogress') { dotClass = 'inprogress'; text = '进行中'; }
+                    navStatus.innerHTML = `<span class="status-dot ${dotClass}"></span>${text}`;
+                }
+
+                // 更新进度悬浮窗中的进度条
+                const bar = document.getElementById(barIds[i]);
+                const pct = document.getElementById('pct-' + key);
+                if (bar) {
+                    bar.style.width = progress + '%';
+                    bar.style.background = colors[i];
+                }
+                if (pct) {
+                    pct.textContent = progress + '%';
+                    if (status === 'completed') {
+                        pct.style.color = colors[i];
+                    } else {
+                        pct.style.color = '#4a5568';
+                    }
+                }
+            });
+
+            const avgProgress = Math.round(totalProgress / 4);
+            const totalText = document.getElementById('totalProgressText');
+            const totalBar = document.getElementById('totalProgressBar');
+            if (totalText) totalText.textContent = avgProgress + '%';
+            if (totalBar) totalBar.style.width = avgProgress + '%';
+        }
+
+        // 服务器地址配置
+        const SERVER_URL = 'http://192.168.43.5:3000';
+
+        // 向服务器发送数据
+        async function sendDataToServer(endpoint, data) {
+            try {
+                const response = await fetch(SERVER_URL + endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+                return await response.json();
+            } catch (error) {
+                console.log('服务器连接失败（可能未启动）:', error);
+                return { success: false };
+            }
+        }
+
+        // 保存学生数据到服务器
+        async function saveStudentToServer() {
+            if (!currentUser) return;
+            
+            const studentData = {
+                studentId: currentUser.id,
+                studentName: currentUser.name,
+                taskProgress: currentUser.taskProgress || {},
+                taskStatus: currentUser.taskStatus || {},
+                correctCount: currentUser.correctCount || {},
+                totalQuestions: currentUser.totalQuestions || {},
+                wrongAttempts: currentUser.wrongAttempts || {},
+                wrongAnswers: currentUser.wrongAnswers || {},
+                lastUpdate: new Date().toISOString()
+            };
+            
+            await sendDataToServer('/api/students', studentData);
+        }
+
+        // 向教师端广播消息（通过localStorage事件和服务器）
+        async function broadcastToTeacher(type, data) {
+            const event = {
+                type: type,
+                studentId: currentUser.id,
+                studentName: currentUser.name,
+                timestamp: Date.now(),
+                data: data
+            };
+            
+            // 保存到localStorage（同机共享）
+            let events = JSON.parse(localStorage.getItem('teacherEvents') || '[]');
+            events.push(event);
+            if (events.length > 100) events = events.slice(-100);
+            localStorage.setItem('teacherEvents', JSON.stringify(events));
+            localStorage.setItem('teacherEventTrigger', Date.now().toString());
+            
+            // 同时发送到服务器（局域网共享）
+            await sendDataToServer('/api/events', event);
+            
+            // 同时保存学生完整数据到服务器
+            await saveStudentToServer();
+        }
+
+        // ============ 监听localStorage变化 ============
+        window.addEventListener('storage', function(e) {
+            if (e.key === 'currentStudent' && currentUser) {
+                // 重新加载用户数据
+                const saved = localStorage.getItem('currentStudent');
+                if (saved) {
+                    const updatedData = JSON.parse(saved);
+                    Object.assign(currentUser, updatedData);
+                    updateProgressUI();
+                    
+                    // 检查是否所有任务都完成，自动弹出评价
+                    if (checkAllTasksCompleted()) {
+                        setTimeout(showEvaluation, 2000);
+                    }
+                }
+            }
+        });
+        
+        // ============ iframe 通信 ============
+        window.addEventListener('message', function(e) {
+            if (!currentUser) return;
+            const data = e.data;
+            if (!data || !data.type) return;
+
+            switch(data.type) {
+                case 'viewScore':
+                    // 查看成绩
+                    showEvaluation(true);
+                    break;
+                case 'taskComplete':
+                    // 任务完成（来自iframe的完成按钮）
+                    if (data.taskKey) {
+                        // 子任务key（不触发自动跳转）
+                        const subTaskKeys = ['countAssoc', 'findMax'];
+                        const isSubTask = subTaskKeys.includes(data.taskKey);
+                        
+                        if (!currentUser.taskProgress) currentUser.taskProgress = {};
+                        if (!currentUser.taskStatus) currentUser.taskStatus = {};
+                        if (!currentUser.correctCount) currentUser.correctCount = {};
+                        if (!currentUser.totalQuestions) currentUser.totalQuestions = {};
+                        
+                        // 更新任务状态和进度
+                        currentUser.taskProgress[data.taskKey] = 100;
+                        currentUser.taskStatus[data.taskKey] = 'completed';
+                        
+                        // 更新正确次数统计（根据任务类型更新对应字段）
+                        if (data.correctCount !== undefined) {
+                            if (data.taskKey === 'readData') {
+                                currentUser.correctCount.readData = (currentUser.correctCount.readData || 0) + data.correctCount;
+                            } else if (data.taskKey === 'intro') {
+                                currentUser.correctCount.intro = (currentUser.correctCount.intro || 0) + data.correctCount;
+                            } else if (data.taskKey === 'bigData') {
+                                currentUser.correctCount.bigData = (currentUser.correctCount.bigData || 0) + data.correctCount;
+                            } else {
+                                // countAssoc 或 findMax 子任务
+                                currentUser.correctCount.experiment = (currentUser.correctCount.experiment || 0) + data.correctCount;
+                            }
+                        }
+                        if (data.totalQuestions !== undefined) {
+                            if (data.taskKey === 'readData') {
+                                currentUser.totalQuestions.readData = data.totalQuestions;
+                            } else if (data.taskKey === 'intro') {
+                                currentUser.totalQuestions.intro = data.totalQuestions;
+                            } else if (data.taskKey === 'bigData') {
+                                currentUser.totalQuestions.bigData = data.totalQuestions;
+                            } else {
+                                // countAssoc 或 findMax 子任务（累加实验操作的总题数）
+                                currentUser.totalQuestions.experiment = (currentUser.totalQuestions.experiment || 0) + data.totalQuestions;
+                            }
+                        }
+                        
+                        // 如果是子任务，检查是否两个子任务都完成了
+                        if (isSubTask) {
+                            const bothCompleted = currentUser.taskStatus.countAssoc === 'completed' && 
+                                                currentUser.taskStatus.findMax === 'completed';
+                            if (bothCompleted) {
+                                // 更新实验操作主任务的状态
+                                currentUser.taskStatus.experiment = 'completed';
+                                currentUser.taskProgress.experiment = 100;
+                            } else if (currentUser.taskStatus.countAssoc === 'completed') {
+                                // 只有任务一完成，实验操作进行中
+                                currentUser.taskStatus.experiment = 'inprogress';
+                                currentUser.taskProgress.experiment = 50;
+                            }
+                        }
+                        
+                        saveUserData();
+                        updateProgressUI();
+                        broadcastToTeacher('taskComplete', { task: data.taskKey, name: currentUser.name });
+                        
+                        // 自动跳转到下一个任务（最后一个任务不跳转）
+                        if (!isSubTask) {
+                            // 主任务完成，直接跳转
+                            const taskIndex = TASK_KEYS.indexOf(data.taskKey);
+                            // 如果不是最后一个任务，才进行跳转
+                            if (taskIndex >= 0 && taskIndex < TASK_KEYS.length - 1 && data.taskKey !== 'bigData') {
+                                setTimeout(function() {
+                                    switchTask(taskIndex + 2);  // +2 因为TASK_KEYS索引比TASK_PAGES索引小1
+                                }, 1500);
+                            }
+                        }
+                        // 子任务完成不再自动跳转，由用户手动点击按钮跳转
+                    }
+                    break;
+
+                case 'taskProgress':
+                    // 更新任务进度
+                    if (data.task && data.progress !== undefined) {
+                        currentUser.taskProgress[data.task] = data.progress;
+                        if (data.progress >= 100) {
+                            currentUser.taskStatus[data.task] = 'completed';
+                            broadcastToTeacher('taskComplete', { task: data.task, name: currentUser.name });
+                        }
+                        saveUserData();
+                        updateProgressUI();
+                        
+                        // 检查是否所有任务都完成，自动弹出评价
+                        if (checkAllTasksCompleted()) {
+                            setTimeout(showEvaluation, 1500);
+                        }
+                    }
+                    break;
+
+                case 'answerSubmit':
+                    // 学生提交答案
+                    if (data.task && data.answers) {
+                        currentUser.answers[data.task] = data.answers;
+                        if (data.correctCount !== undefined) {
+                            currentUser.correctCount[data.task] = data.correctCount;
+                        }
+                        saveUserData();
+                        broadcastToTeacher('answerSubmit', {
+                            task: data.task,
+                            answers: data.answers,
+                            correctCount: data.correctCount,
+                            totalQuestions: currentUser.totalQuestions[data.task]
+                        });
+                    }
+                    break;
+
+                case 'answerWrong':
+                    // 答题错误
+                    if (!currentUser.wrongAttempts) currentUser.wrongAttempts = {};
+                    if (!currentUser.wrongAnswers) currentUser.wrongAnswers = [];
+                    
+                    // 增加错误次数（实验操作环节错一次加2，其他环节加1）
+                    if (data.task) {
+                        const increment = data.task === 'experiment' ? 2 : 1;
+                        currentUser.wrongAttempts[data.task] = (currentUser.wrongAttempts[data.task] || 0) + increment;
+                    }
+                    
+                    // 记录错误详情
+                    if (data.question || data.answer || data.expected) {
+                        currentUser.wrongAnswers.push({
+                            task: data.task,
+                            question: data.question,
+                            yourAnswer: data.answer,
+                            correctAnswer: data.expected,
+                            timestamp: Date.now()
+                        });
+                    }
+                    
+                    saveUserData();
+                    broadcastToTeacher('answerWrong', {
+                        task: data.task,
+                        question: data.question,
+                        answer: data.answer,
+                        expected: data.expected
+                    });
+                    break;
+                    
+                case 'operationError':
+                    // 操作错误（点击了不是预期的位置）
+                    if (!currentUser.operationErrors) currentUser.operationErrors = [];
+                    
+                    currentUser.operationErrors.push({
+                        task: data.task,
+                        message: data.message || '点击了错误的位置',
+                        element: data.element || '未知元素',
+                        timestamp: Date.now()
+                    });
+                    
+                    saveUserData();
+                    break;
+
+                case 'requestHint':
+                    // 请求提示
+                    broadcastToTeacher('requestHint', {
+                        task: data.task,
+                        question: data.question
+                    });
+                    break;
+            }
+        });
+
+        // 定期保存（每30秒）
+        setInterval(() => {
+            if (currentUser) {
+                updateTaskTime();
+                saveUserData();
+                startTime = Date.now();
+            }
+        }, 30000);
+
+        // 页面可见性变化时保存
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && currentUser) {
+                updateTaskTime();
+                saveUserData();
+            } else {
+                startTime = Date.now();
+            }
+        });
+
+        // ============ iframe通信辅助函数 ============
+        // 通过postMessage与iframe通信，避免跨域问题
+
+        // ============ 评价功能 ============
+        function showEvaluation(force = false) {
+            if (!currentUser) return;
+            
+            // 检查是否已经显示过评价（防止自动重复弹出，但手动点击时允许显示）
+            if (!force && currentUser.evaluationShown) {
+                return;
+            }
+            
+            // 检查是否已有评价窗口存在
+            let existingOverlay = document.getElementById('evaluationOverlay');
+            if (existingOverlay) {
+                // 如果已有窗口，更新内容并显示
+                const evalData = calculateEvaluation();
+                updateEvaluationContent(existingOverlay, evalData);
+                existingOverlay.style.display = 'flex';
+                existingOverlay.classList.add('show');
+                return;
+            }
+            
+            const overlay = document.createElement('div');
+            overlay.className = 'evaluation-overlay show';
+            overlay.id = 'evaluationOverlay';
+            
+            // 点击遮罩层不关闭（只有点击关闭按钮才能关闭）
+            overlay.addEventListener('click', function(e) {
+                if (e.target === overlay) {
+                    // 点击遮罩不关闭，防止误触
+                }
+            });
+            
+            const modal = document.createElement('div');
+            modal.className = 'evaluation-modal';
+            
+            // 计算评价数据
+            const evalData = calculateEvaluation();
+            
+            modal.innerHTML = `
+                <div class="evaluation-header">
+                    <h2><i class="fas fa-award"></i> 学习评价报告</h2>
+                    <div class="stars">${evalData.stars}</div>
+                    <p style="margin-top: 10px; opacity: 0.9;">${evalData.level}</p>
+                </div>
+                <div class="evaluation-body">
+                    <div class="evaluation-section">
+                        <h3><i class="fas fa-chart-bar"></i> 学习统计</h3>
+                        <div class="stats-grid">
+                            <div class="stat-item">
+                                <div class="stat-value">${evalData.completedCount}</div>
+                                <div class="stat-label">已完成任务</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value">${evalData.totalProgress}%</div>
+                                <div class="stat-label">总进度</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value">${evalData.correctRate}%</div>
+                                <div class="stat-label">正确率</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value">${evalData.mistakes.length}</div>
+                                <div class="stat-label">错误次数</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="evaluation-section">
+                        <h3><i class="fas fa-tasks"></i> 任务完成情况</h3>
+                        <ul class="task-list">
+                            <li><span class="task-name">实验导入</span><span class="task-status ${evalData.taskStatus.readData}">${evalData.taskStatusText.readData}</span></li>
+                            <li><span class="task-name">实验设计</span><span class="task-status ${evalData.taskStatus.intro}">${evalData.taskStatusText.intro}</span></li>
+                            <li><span class="task-name">实验操作</span><span class="task-status ${evalData.taskStatus.experiment}">${evalData.taskStatusText.experiment}</span></li>
+                            <li><span class="task-name">实验验证</span><span class="task-status ${evalData.taskStatus.bigData}">${evalData.taskStatusText.bigData}</span></li>
+                        </ul>
+                    </div>
+                    ${evalData.mistakes.length > 0 ? `
+                    <div class="evaluation-section mistakes-section">
+                        <h4><i class="fas fa-exclamation-triangle"></i> 需要注意的问题</h4>
+                        <ul>
+                            ${evalData.mistakes.map(m => `<li>${m}</li>`).join('')}
+                        </ul>
+                    </div>
+                    ` : ''}
+                    <div class="evaluation-section suggestions-section">
+                        <h4><i class="fas fa-lightbulb"></i> 学习建议</h4>
+                        <p>${evalData.suggestion}</p>
+                    </div>
+                    
+                    <!-- 学生自评模块 -->
+                    <div class="self-assessment-section">
+                        <h3><i class="fas fa-user-edit"></i> 学生自评</h3>
+                        <p style="font-size: 0.85rem; color: #666; margin-bottom: 15px;">请对自己在每个环节的表现进行评价（1-5星）</p>
+                        
+                        <div class="self-assessment-item">
+                            <div class="self-assessment-label">
+                                <span class="task-name">实验导入</span>
+                                <span class="saved-indicator" id="saved-readData">已保存</span>
+                            </div>
+                            <div class="rating-stars" data-task="readData">
+                                ${generateStarsHTML('readData')}
+                            </div>
+                            <div class="self-assessment-comment">
+                                <label>自评心得：</label>
+                                <textarea id="comment-readData" placeholder="写下你对这个环节的感受和收获...">${getSavedComment('readData')}</textarea>
+                            </div>
+                        </div>
+                        
+                        <div class="self-assessment-item">
+                            <div class="self-assessment-label">
+                                <span class="task-name">实验设计</span>
+                                <span class="saved-indicator" id="saved-intro">已保存</span>
+                            </div>
+                            <div class="rating-stars" data-task="intro">
+                                ${generateStarsHTML('intro')}
+                            </div>
+                            <div class="self-assessment-comment">
+                                <label>自评心得：</label>
+                                <textarea id="comment-intro" placeholder="写下你对这个环节的感受和收获...">${getSavedComment('intro')}</textarea>
+                            </div>
+                        </div>
+                        
+                        <div class="self-assessment-item">
+                            <div class="self-assessment-label">
+                                <span class="task-name">实验操作</span>
+                                <span class="saved-indicator" id="saved-experiment">已保存</span>
+                            </div>
+                            <div class="rating-stars" data-task="experiment">
+                                ${generateStarsHTML('experiment')}
+                            </div>
+                            <div class="self-assessment-comment">
+                                <label>自评心得：</label>
+                                <textarea id="comment-experiment" placeholder="写下你对这个环节的感受和收获...">${getSavedComment('experiment')}</textarea>
+                            </div>
+                        </div>
+                        
+                        <div class="self-assessment-item">
+                            <div class="self-assessment-label">
+                                <span class="task-name">实验验证</span>
+                                <span class="saved-indicator" id="saved-bigData">已保存</span>
+                            </div>
+                            <div class="rating-stars" data-task="bigData">
+                                ${generateStarsHTML('bigData')}
+                            </div>
+                            <div class="self-assessment-comment">
+                                <label>自评心得：</label>
+                                <textarea id="comment-bigData" placeholder="写下你对这个环节的感受和收获...">${getSavedComment('bigData')}</textarea>
+                            </div>
+                        </div>
+                        
+                        <div class="self-assessment-summary">
+                            <div class="summary-row">
+                                <span class="summary-label">自评平均得分</span>
+                                <span class="summary-value" id="selfAvgScore">${calculateSelfAssessmentAvg()}</span>
+                            </div>
+                            <div class="self-assessment-total">
+                                <div class="total-label">我的自评星级</div>
+                                <div class="total-value" id="selfTotalStars">${generateSelfAssessmentStars()}</div>
+                                <div class="total-level" id="selfLevel">${getSelfAssessmentLevel()}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="evaluation-footer">
+                    <button onclick="saveSelfAssessment(); closeEvaluation();">保存并关闭</button>
+                </div>
+            `;
+            
+            overlay.appendChild(modal);
+            document.body.appendChild(overlay);
+            
+            // 初始化自评事件绑定（确保弹窗创建后立即绑定）
+            initSelfAssessmentEvents();
+        }
+        
+        function closeEvaluation() {
+            const overlay = document.getElementById('evaluationOverlay');
+            if (overlay) {
+                overlay.style.display = 'none';
+                overlay.classList.remove('show');
+            }
+            
+            // 保存评价已显示的标志到localStorage，防止重复弹出
+            if (currentUser) {
+                currentUser.evaluationShown = true;
+                localStorage.setItem('currentStudent', JSON.stringify(currentUser));
+            }
+        }
+        
+        // ============ 学生自评功能 ============
+        
+        // 生成星级评分HTML
+        function generateStarsHTML(taskKey) {
+            const savedRating = getSavedRating(taskKey);
+            let html = '';
+            for (let i = 1; i <= 5; i++) {
+                html += `<span class="rating-star ${i <= savedRating ? 'active' : ''}" data-rating="${i}">★</span>`;
+            }
+            return html;
+        }
+        
+        // 获取保存的评分
+        function getSavedRating(taskKey) {
+            if (!currentUser || !currentUser.selfAssessment) return 0;
+            return currentUser.selfAssessment[taskKey] ? currentUser.selfAssessment[taskKey].rating : 0;
+        }
+        
+        // 获取保存的自评心得
+        function getSavedComment(taskKey) {
+            if (!currentUser || !currentUser.selfAssessment) return '';
+            return currentUser.selfAssessment[taskKey] ? currentUser.selfAssessment[taskKey].comment : '';
+        }
+        
+        // 计算自评平均分
+        function calculateSelfAssessmentAvg() {
+            if (!currentUser || !currentUser.selfAssessment) return '0.0';
+            const tasks = ['readData', 'intro', 'experiment', 'bigData'];
+            let total = 0;
+            let count = 0;
+            tasks.forEach(task => {
+                if (currentUser.selfAssessment[task] && currentUser.selfAssessment[task].rating > 0) {
+                    total += currentUser.selfAssessment[task].rating;
+                    count++;
+                }
+            });
+            if (count === 0) return '0.0';
+            return (total / count).toFixed(1);
+        }
+        
+        // 生成自评星级显示
+        function generateSelfAssessmentStars() {
+            const avg = parseFloat(calculateSelfAssessmentAvg());
+            let stars = '';
+            for (let i = 1; i <= 5; i++) {
+                stars += i <= Math.round(avg) ? '★' : '☆';
+            }
+            return stars;
+        }
+        
+        // 获取自评等级
+        function getSelfAssessmentLevel() {
+            const avg = parseFloat(calculateSelfAssessmentAvg());
+            if (avg >= 4.5) return '非常优秀！继续保持！';
+            if (avg >= 4.0) return '优秀！表现很棒！';
+            if (avg >= 3.5) return '良好！继续努力！';
+            if (avg >= 3.0) return '中等，还有进步空间！';
+            if (avg >= 2.0) return '需加油，多练习！';
+            return '刚开始，继续学习！';
+        }
+        
+        // 保存自评数据
+        function saveSelfAssessment() {
+            if (!currentUser) return;
+            
+            if (!currentUser.selfAssessment) {
+                currentUser.selfAssessment = {};
+            }
+            
+            const tasks = ['readData', 'intro', 'experiment', 'bigData'];
+            tasks.forEach(task => {
+                const ratingContainer = document.querySelector(`.rating-stars[data-task="${task}"]`);
+                const commentEl = document.getElementById(`comment-${task}`);
+                
+                let rating = 0;
+                if (ratingContainer) {
+                    const activeStars = ratingContainer.querySelectorAll('.rating-star.active');
+                    rating = activeStars.length;
+                }
+                
+                const comment = commentEl ? commentEl.value : '';
+                
+                currentUser.selfAssessment[task] = {
+                    rating: rating,
+                    comment: comment,
+                    timestamp: Date.now()
+                };
+            });
+            
+            saveUserData();
+            
+            // 更新保存提示
+            tasks.forEach(task => {
+                const savedIndicator = document.getElementById(`saved-${task}`);
+                if (savedIndicator) {
+                    savedIndicator.classList.add('show');
+                }
+            });
+            
+            // 更新自评统计
+            updateSelfAssessmentSummary();
+        }
+        
+        // 更新自评统计显示
+        function updateSelfAssessmentSummary() {
+            const avgScoreEl = document.getElementById('selfAvgScore');
+            const totalStarsEl = document.getElementById('selfTotalStars');
+            const levelEl = document.getElementById('selfLevel');
+            
+            if (avgScoreEl) avgScoreEl.textContent = calculateSelfAssessmentAvg();
+            if (totalStarsEl) totalStarsEl.textContent = generateSelfAssessmentStars();
+            if (levelEl) levelEl.textContent = getSelfAssessmentLevel();
+        }
+        
+        // 初始化自评事件绑定
+        function initSelfAssessmentEvents() {
+            // 先移除之前的事件监听器（如果存在）
+            const overlay = document.getElementById('evaluationOverlay');
+            if (!overlay) return;
+            
+            // 为每个星星容器绑定点击事件
+            const ratingContainers = overlay.querySelectorAll('.rating-stars');
+            ratingContainers.forEach(container => {
+                container.addEventListener('click', function(e) {
+                    const star = e.target.closest('.rating-star');
+                    if (star) {
+                        const rating = parseInt(star.dataset.rating);
+                        const stars = container.querySelectorAll('.rating-star');
+                        stars.forEach((s, i) => {
+                            if (i < rating) {
+                                s.classList.add('active');
+                            } else {
+                                s.classList.remove('active');
+                            }
+                        });
+                        
+                        // 更新自评统计
+                        updateSelfAssessmentSummary();
+                        
+                        // 隐藏保存提示
+                        const taskKey = container.dataset.task;
+                        const savedIndicator = document.getElementById(`saved-${taskKey}`);
+                        if (savedIndicator) {
+                            savedIndicator.classList.remove('show');
+                        }
+                    }
+                });
+            });
+            
+            // 文本框输入时隐藏保存提示
+            const textareas = overlay.querySelectorAll('textarea[id^="comment-"]');
+            textareas.forEach(textarea => {
+                textarea.addEventListener('input', function() {
+                    const taskKey = this.id.replace('comment-', '');
+                    const savedIndicator = document.getElementById(`saved-${taskKey}`);
+                    if (savedIndicator) {
+                        savedIndicator.classList.remove('show');
+                    }
+                });
+            });
+        }
+        
+        // 更新评价窗口内容
+        function updateEvaluationContent(overlay, evalData) {
+            const modal = overlay.querySelector('.evaluation-modal');
+            if (modal) {
+                modal.innerHTML = `
+                    <div class="evaluation-header">
+                        <h2><i class="fas fa-award"></i> 学习评价报告</h2>
+                        <div class="stars">${evalData.stars}</div>
+                        <p style="margin-top: 10px; opacity: 0.9;">${evalData.level}</p>
+                    </div>
+                    <div class="evaluation-body">
+                        <div class="evaluation-section">
+                            <h3><i class="fas fa-chart-bar"></i> 学习统计</h3>
+                            <div class="stats-grid">
+                                <div class="stat-item">
+                                    <div class="stat-value">${evalData.completedCount}</div>
+                                    <div class="stat-label">已完成任务</div>
+                                </div>
+                                <div class="stat-item">
+                                    <div class="stat-value">${evalData.totalProgress}%</div>
+                                    <div class="stat-label">总进度</div>
+                                </div>
+                                <div class="stat-item">
+                                    <div class="stat-value">${evalData.correctRate}%</div>
+                                    <div class="stat-label">正确率</div>
+                                </div>
+                                <div class="stat-item">
+                                    <div class="stat-value">${evalData.wrongCount}</div>
+                                    <div class="stat-label">错误次数</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="evaluation-section">
+                            <h3><i class="fas fa-tasks"></i> 任务完成情况</h3>
+                            <div class="task-list">
+                                ${evalData.taskStatusHtml}
+                            </div>
+                        </div>
+                        ${evalData.mistakesHtml}
+                        <div class="evaluation-section suggestion">
+                            <h3><i class="fas fa-lightbulb"></i> 学习建议</h3>
+                            <p>${evalData.suggestion}</p>
+                        </div>
+                        
+                        <!-- 学生自评模块 -->
+                        <div class="self-assessment-section">
+                            <h3><i class="fas fa-user-edit"></i> 学生自评</h3>
+                            <p style="font-size: 0.85rem; color: #666; margin-bottom: 15px;">请对自己在每个环节的表现进行评价（1-5星）</p>
+                            
+                            <div class="self-assessment-item">
+                                <div class="self-assessment-label">
+                                    <span class="task-name">实验导入</span>
+                                    <span class="saved-indicator" id="saved-readData">已保存</span>
+                                </div>
+                                <div class="rating-stars" data-task="readData">
+                                    ${generateStarsHTML('readData')}
+                                </div>
+                                <div class="self-assessment-comment">
+                                    <label>自评心得：</label>
+                                    <textarea id="comment-readData" placeholder="写下你对这个环节的感受和收获...">${getSavedComment('readData')}</textarea>
+                                </div>
+                            </div>
+                            
+                            <div class="self-assessment-item">
+                                <div class="self-assessment-label">
+                                    <span class="task-name">实验设计</span>
+                                    <span class="saved-indicator" id="saved-intro">已保存</span>
+                                </div>
+                                <div class="rating-stars" data-task="intro">
+                                    ${generateStarsHTML('intro')}
+                                </div>
+                                <div class="self-assessment-comment">
+                                    <label>自评心得：</label>
+                                    <textarea id="comment-intro" placeholder="写下你对这个环节的感受和收获...">${getSavedComment('intro')}</textarea>
+                                </div>
+                            </div>
+                            
+                            <div class="self-assessment-item">
+                                <div class="self-assessment-label">
+                                    <span class="task-name">实验操作</span>
+                                    <span class="saved-indicator" id="saved-experiment">已保存</span>
+                                </div>
+                                <div class="rating-stars" data-task="experiment">
+                                    ${generateStarsHTML('experiment')}
+                                </div>
+                                <div class="self-assessment-comment">
+                                    <label>自评心得：</label>
+                                    <textarea id="comment-experiment" placeholder="写下你对这个环节的感受和收获...">${getSavedComment('experiment')}</textarea>
+                                </div>
+                            </div>
+                            
+                            <div class="self-assessment-item">
+                                <div class="self-assessment-label">
+                                    <span class="task-name">实验验证</span>
+                                    <span class="saved-indicator" id="saved-bigData">已保存</span>
+                                </div>
+                                <div class="rating-stars" data-task="bigData">
+                                    ${generateStarsHTML('bigData')}
+                                </div>
+                                <div class="self-assessment-comment">
+                                    <label>自评心得：</label>
+                                    <textarea id="comment-bigData" placeholder="写下你对这个环节的感受和收获...">${getSavedComment('bigData')}</textarea>
+                                </div>
+                            </div>
+                            
+                            <div class="self-assessment-summary">
+                                <div class="summary-row">
+                                    <span class="summary-label">自评平均得分</span>
+                                    <span class="summary-value" id="selfAvgScore">${calculateSelfAssessmentAvg()}</span>
+                                </div>
+                                <div class="self-assessment-total">
+                                    <div class="total-label">我的自评星级</div>
+                                    <div class="total-value" id="selfTotalStars">${generateSelfAssessmentStars()}</div>
+                                    <div class="total-level" id="selfLevel">${getSelfAssessmentLevel()}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="evaluation-footer">
+                        <button onclick="saveSelfAssessment(); closeEvaluation();">保存并关闭</button>
+                    </div>
+                `;
+                
+                // 初始化自评事件绑定
+                setTimeout(function() {
+                    initSelfAssessmentEvents();
+                }, 100);
+            }
+        }
+        
+        function calculateEvaluation() {
+            const tasks = ['readData', 'intro', 'experiment', 'bigData'];
+            const taskNames = {
+                readData: '实验导入',
+                intro: '实验设计',
+                experiment: '实验操作',
+                bigData: '实验验证'
+            };
+            
+            let completedCount = 0;
+            let totalProgress = 0;
+            const taskStatus = {};
+            const taskStatusText = {};
+            const mistakes = [];
+            
+            tasks.forEach(key => {
+                const status = currentUser.taskStatus[key] || 'notstarted';
+                const progress = currentUser.taskProgress[key] || 0;
+                
+                taskStatus[key] = status;
+                taskStatusText[key] = status === 'completed' ? '已完成' : 
+                                    status === 'inprogress' ? '进行中' : '未开始';
+                
+                if (status === 'completed') {
+                    completedCount++;
+                    totalProgress += 100;
+                } else {
+                    totalProgress += progress;
+                }
+            });
+            
+            // 检查错误记录
+            if (currentUser.wrongAttempts && currentUser.wrongAttempts.readData > 0) {
+                mistakes.push(`实验导入环节有 ${currentUser.wrongAttempts.readData} 次答题错误`);
+            }
+            if (currentUser.wrongAttempts && currentUser.wrongAttempts.intro > 0) {
+                mistakes.push(`实验设计环节有 ${currentUser.wrongAttempts.intro} 次答题错误`);
+            }
+            if (currentUser.wrongAttempts && currentUser.wrongAttempts.experiment > 0) {
+                mistakes.push(`实验操作环节有 ${currentUser.wrongAttempts.experiment} 次答题错误`);
+            }
+            if (currentUser.wrongAttempts && currentUser.wrongAttempts.bigData > 0) {
+                mistakes.push(`实验验证环节有 ${currentUser.wrongAttempts.bigData} 次答题错误`);
+            }
+            if (currentUser.wrongAnswers && currentUser.wrongAnswers.length > 0) {
+                currentUser.wrongAnswers.forEach((wa, idx) => {
+                    mistakes.push(`答题错误${idx + 1}: ${wa.question} - 你的答案: ${wa.yourAnswer} (正确答案: ${wa.correctAnswer})`);
+                });
+            }
+            if (currentUser.operationErrors && currentUser.operationErrors.length > 0) {
+                currentUser.operationErrors.forEach((oe, idx) => {
+                    mistakes.push(`操作错误${idx + 1}: ${oe.message}`);
+                });
+            }
+            
+            // 计算正确率（添加严格类型检查）
+            const totalQuestions = currentUser.totalQuestions || { readData: 5, intro: 3, experiment: 8, bigData: 1 };
+            const correctCount = currentUser.correctCount || { readData: 0, intro: 0, experiment: 0, bigData: 0 };
+            
+            // 确保所有值都是数字类型
+            const q1 = typeof totalQuestions.readData === 'number' ? totalQuestions.readData : 5;
+            const q2 = typeof totalQuestions.intro === 'number' ? totalQuestions.intro : 3;
+            const q3 = typeof totalQuestions.experiment === 'number' ? totalQuestions.experiment : 8;
+            const q4 = typeof totalQuestions.bigData === 'number' ? totalQuestions.bigData : 1;
+            const c1 = typeof correctCount.readData === 'number' ? correctCount.readData : 0;
+            const c2 = typeof correctCount.intro === 'number' ? correctCount.intro : 0;
+            const c3 = typeof correctCount.experiment === 'number' ? correctCount.experiment : 0;
+            const c4 = typeof correctCount.bigData === 'number' ? correctCount.bigData : 0;
+            
+            // 确保不是NaN
+            const totalQ = (q1 || 0) + (q2 || 0) + (q3 || 0) + (q4 || 0);
+            const correctQ = (c1 || 0) + (c2 || 0) + (c3 || 0) + (c4 || 0);
+            const correctRate = totalQ > 0 ? Math.round((correctQ / totalQ) * 100) : 0;
+            
+            totalProgress = Math.round(totalProgress / 4);
+            
+            // 确定评级
+            let stars = '';
+            let level = '';
+            let suggestion = '';
+            
+            if (completedCount === 4) {
+                stars = '⭐⭐⭐⭐⭐';
+                level = '优秀！你已完成所有任务！';
+                suggestion = '太棒了！你已经完全掌握了商品关联分析的核心知识。建议你尝试应用这些知识去分析真实的销售数据，进一步深化理解。';
+            } else if (completedCount === 3) {
+                stars = '⭐⭐⭐⭐';
+                level = '良好！继续努力！';
+                suggestion = '你已经完成了大部分任务，还差最后一步！建议回顾未完成的任务，确保完全理解所有概念后再继续。';
+            } else if (completedCount === 2) {
+                stars = '⭐⭐⭐';
+                level = '中等，还需加油！';
+                suggestion = '你已经掌握了基本概念，但还有提升空间。建议复习已完成的任务，加深理解后再继续挑战剩余任务。';
+            } else if (completedCount === 1) {
+                stars = '⭐⭐';
+                level = '及格，需要更多练习！';
+                suggestion = '学习是一个循序渐进的过程，不要灰心！建议从基础开始，一步一步完成每个任务，积累经验。';
+            } else {
+                stars = '⭐';
+                level = '尚未开始，加油！';
+                suggestion = '还没有完成任何任务，现在开始吧！从实验导入开始，逐步了解商品关联分析的基本概念。';
+            }
+            
+            // 计算错误次数（包含答题错误和操作错误）
+            const wrongCount = (currentUser.wrongAttempts?.readData || 0) + 
+                              (currentUser.wrongAttempts?.experiment || 0) + 
+                              (currentUser.wrongAttempts?.intro || 0) + 
+                              (currentUser.wrongAttempts?.bigData || 0) + 
+                              (currentUser.wrongAnswers?.length || 0) + 
+                              (currentUser.operationErrors?.length || 0);
+            
+            // 生成任务状态HTML
+            let taskStatusHtml = '';
+            tasks.forEach(key => {
+                const statusClass = taskStatus[key] === 'completed' ? 'status-completed' : 
+                                   taskStatus[key] === 'inprogress' ? 'status-inprogress' : 'status-notstarted';
+                taskStatusHtml += `
+                    <div class="task-item">
+                        <span>${taskNames[key]}</span>
+                        <span class="task-status ${statusClass}">${taskStatusText[key]}</span>
+                    </div>
+                `;
+            });
+            
+            // 生成错误记录HTML
+            const mistakesHtml = mistakes.length > 0 ? `
+                <div class="evaluation-section mistakes">
+                    <h3><i class="fas fa-exclamation-circle"></i> 错误记录</h3>
+                    <ul>
+                        ${mistakes.map(m => `<li>${m}</li>`).join('')}
+                    </ul>
+                </div>
+            ` : '';
+            
+            return {
+                stars,
+                level,
+                completedCount,
+                totalProgress,
+                correctRate,
+                wrongCount,
+                mistakes,
+                mistakesHtml,
+                suggestion,
+                taskStatus,
+                taskStatusText,
+                taskStatusHtml
+            };
+        }
+        
+        // 检查是否所有任务完成，自动弹出评价
+        function checkAllTasksCompleted() {
+            const tasks = ['readData', 'intro', 'experiment', 'bigData'];
+            const allCompleted = tasks.every(key => {
+                return currentUser.taskStatus[key] === 'completed';
+            });
+            return allCompleted;
+        }
+        
+        // 监听任务完成，自动弹出评价
+        function onAllTasksCompleted() {
+            if (checkAllTasksCompleted()) {
+                setTimeout(showEvaluation, 1000);
+            }
+        }
+        
+        // 绑定评价按钮事件
+        document.addEventListener('DOMContentLoaded', function() {
+            const evalBtn = document.getElementById('showEvaluationBtn');
+            if (evalBtn) {
+                evalBtn.addEventListener('click', function() {
+                    showEvaluation(true); // 手动点击时强制显示
+                });
+            }
+            
+            // 绑定清除数据按钮事件
+            const clearBtn = document.getElementById('clearDataBtn');
+            if (clearBtn) {
+                clearBtn.addEventListener('click', function() {
+                    if (confirm('⚠️ 警告！\n\n清除数据将删除所有学习进度，包括：\n• 所有任务完成状态\n• 答题记录和正确率\n• 学习时间统计\n\n确认后将自动跳转到登录界面，请重新登录开始学习！')) {
+                        // 清除所有相关的localStorage数据
+                        localStorage.removeItem('currentStudent');
+                        localStorage.removeItem('taskStatus');
+                        localStorage.removeItem('taskProgress');
+                        localStorage.removeItem('correctCount');
+                        localStorage.removeItem('totalQuestions');
+                        localStorage.removeItem('wrongAttempts');
+                        localStorage.removeItem('wrongAnswers');
+                        localStorage.removeItem('evaluationShown');
+                        localStorage.removeItem('allStudents');
+                        localStorage.removeItem('teacherEvents');
+                        localStorage.removeItem('teacherEventTrigger');
+                        
+                        // 立即重置当前用户数据和进度条显示
+                        currentUser = null;
+                        
+                        // 强制刷新页面，确保所有缓存都被清除
+                        window.location.replace(window.location.href);
+                    }
+                });
+            }
+        });
+    </script>
+    
+    <!-- 评价弹窗 -->
+    <div class="evaluation-overlay" id="evaluationOverlay">
+        <div class="evaluation-modal">
+            <div class="evaluation-header">
+                <h2><i class="fas fa-award"></i> 学习评价报告</h2>
+                <div class="stars">⭐⭐⭐⭐⭐</div>
+                <p>优秀！</p>
+            </div>
+            <div class="evaluation-body">
+                <div class="evaluation-section">
+                    <h3><i class="fas fa-chart-bar"></i> 学习统计</h3>
+                    <div class="stats-grid">
+                        <div class="stat-item">
+                            <div class="stat-value">0</div>
+                            <div class="stat-label">已完成任务</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value">0%</div>
+                            <div class="stat-label">总进度</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="evaluation-footer">
+                <button onclick="closeEvaluation()">关闭</button>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
